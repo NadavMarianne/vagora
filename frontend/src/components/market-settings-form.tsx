@@ -625,7 +625,7 @@ export function MarketSettingsForm({
   const setAllowances = (allowances: DraftAllowance[]) => set({ allowances });
 
   const activeCount = value.allowances.filter(active).length;
-  const allowancesTitle = `Allowances (${activeCount} / ${value.allowances.length} active allowances)`;
+  const allowancesTitle = `Allowances (${activeCount} / ${value.allowances.length} - active)`;
 
   function addAllowance() {
     setAllowances([
