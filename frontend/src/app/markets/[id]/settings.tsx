@@ -67,7 +67,11 @@ export default function MarketSettingsScreen() {
   return (
     <Screen>
       <Field label="Market name" value={name} onChangeText={setName} />
-      <Field label="Currency name" value={currencyName} onChangeText={setCurrencyName} />
+      <Field
+        label="Currency name (plural, like hearts)"
+        value={currencyName}
+        onChangeText={setCurrencyName}
+      />
       <MarketSettingsForm
         value={settings}
         onChange={setSettings}

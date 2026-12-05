@@ -35,7 +35,7 @@ export default function NewMarket() {
     <Screen>
       <Field label="Market name" value={name} onChangeText={setName} placeholder="e.g. Home" />
       <Field
-        label="Currency name"
+        label="Currency name (plural, like hearts)"
         value={currencyName}
         onChangeText={setCurrencyName}
         placeholder="e.g. hearts"
