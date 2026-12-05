@@ -18,3 +18,12 @@
 - Also two new schedules: yearly (a day of the year, like a birthday) and once (one day).
 - Changing who gets it or its valid days starts it fresh, so nobody is paid for the time before (decision 0017 updated).
 - Days are typed as year-month-day (2026-12-11), with the date shown back in words. A yearly day is picked as a month and a date.
+
+### Allowance editor, round two (2026-12-05)
+
+- After testing, the owner reshaped it: "Once" became "Specific", a list of dates, each with its own time (so it can pay twice or more).
+- Valid days became validity ranges: as many as you like, each from an exact date and time until one. When they're over, the allowance stops but isn't deleted.
+- Dates are typed day-month-year (11-12-2026).
+- "Who gets it" is one row: a bold Everyone chip, then the people. Everyone turns all of them on, and picking all of them turns Everyone on.
+- "How often", "Who gets it" and "Validity ranges" fold, and each range folds inside "Validity ranges".
+- Removing an allowance needs a second tap.

@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import update
@@ -309,10 +309,13 @@ def test_no_allowance_for_time_away(db, member):
         {"schedule": {"frequency": "weekly", "times": ["09:00"], "weekdays": ["funday"]}},
         {"schedule": {"frequency": "yearly", "times": ["09:00"]}},
         {"schedule": {"frequency": "yearly", "times": ["09:00"], "dates": ["02-30"]}},
+        {"schedule": {"frequency": "specific"}},
+        {"schedule": {"frequency": "specific", "moments": ["2026-02-30T09:00"]}},
+        {"schedule": {"frequency": "specific", "moments": ["2026-12-11"]}},
         {"schedule": {"frequency": "once", "times": ["09:00"]}},
-        {"schedule": {"frequency": "once", "times": ["09:00"], "on": "2026-02-30"}},
-        {"starts_on": "2026-12-11", "ends_on": "2026-12-10"},
-        {"ends_on": "2026-13-01"},
+        {"periods": [{"start": "2026-12-11T09:00", "end": "2026-12-11T08:59"}]},
+        {"periods": [{"end": "2026-13-01T00:00"}]},
+        {"periods": [{"end": "2026-12-11"}]},
         {"recipients": []},
     ],
 )
@@ -336,7 +339,7 @@ def test_schedule_is_tidied(member):
         "weekdays": ["monday", "sunday"],
         "days": [],
         "dates": [],
-        "on": None,
+        "moments": [],
     }
 
 
@@ -364,63 +367,110 @@ def test_february_29th_is_the_28th_in_other_years():
     assert found == [utc(2027, 2, 28, 9), utc(2028, 2, 29, 9)]
 
 
-def test_once_pays_one_day():
-    schedule = {"frequency": "once", "times": ["09:00", "20:00"], "on": "2026-12-11"}
+def test_specific_dates_and_times():
+    moments = ["2026-12-11T20:00", "2026-12-11T09:00", "2027-01-01T00:00"]
+    schedule = {"frequency": "specific", "moments": moments}
 
-    found = payout_times(schedule, "UTC", utc(2026, 1, 1), utc(2028, 1, 1))
+    found = payout_times(schedule, "UTC", utc(2026, 12, 11, 9), utc(2028, 1, 1))
 
-    assert found == [utc(2026, 12, 11, 9), utc(2026, 12, 11, 20)]
-
-
-# --- Valid days ---
-
-
-def test_only_between_its_valid_days():
-    schedule = {"frequency": "daily", "times": ["09:00"]}
-    first, last = date(2026, 3, 10), date(2026, 3, 12)
-
-    found = payout_times(schedule, "UTC", utc(2026, 3, 1), utc(2026, 3, 31), first, last)
-
-    assert found == [utc(2026, 3, 10, 9), utc(2026, 3, 11, 9), utc(2026, 3, 12, 9)]
+    # After 09:00 on the 11th, not including it.
+    assert found == [utc(2026, 12, 11, 20), utc(2027, 1, 1)]
 
 
-def test_valid_days_are_in_the_market_time_zone():
-    # 01:00 in Jerusalem on the 10th is still the 9th in UTC.
-    schedule = {"frequency": "daily", "times": ["01:00"]}
-    day = date(2026, 1, 10)
+def test_specific_times_are_in_the_market_time_zone():
+    schedule = {"frequency": "specific", "moments": ["2026-01-10T01:00"]}
 
-    found = payout_times(schedule, JERUSALEM, utc(2026, 1, 1), utc(2026, 1, 31), day, day)
+    found = payout_times(schedule, JERUSALEM, utc(2026, 1, 1), utc(2026, 1, 31))
 
     assert found == [utc(2026, 1, 9, 23)]
 
 
-def test_an_allowance_that_ended_says_so(member):
-    yesterday = (datetime.now(UTC) - timedelta(days=1)).date().isoformat()
-    tomorrow = (datetime.now(UTC) + timedelta(days=1)).date().isoformat()
+# --- Validity ranges ---
+
+
+def test_only_within_a_range_both_ends_included():
+    schedule = {"frequency": "daily", "times": ["09:00", "21:00"]}
+    periods = [{"start": "2026-03-10T09:00", "end": "2026-03-11T09:00"}]
+
+    found = payout_times(schedule, "UTC", utc(2026, 3, 1), utc(2026, 3, 31), periods)
+
+    assert found == [utc(2026, 3, 10, 9), utc(2026, 3, 10, 21), utc(2026, 3, 11, 9)]
+
+
+def test_several_ranges():
+    schedule = {"frequency": "daily", "times": ["09:00"]}
+    periods = [
+        {"start": "2026-03-01T00:00", "end": "2026-03-02T23:59"},
+        {"start": "2026-03-20T00:00", "end": None},
+    ]
+
+    found = payout_times(schedule, "UTC", utc(2026, 3, 1), utc(2026, 3, 21, 12), periods)
+
+    assert found == [
+        utc(2026, 3, 1, 9),
+        utc(2026, 3, 2, 9),
+        utc(2026, 3, 20, 9),
+        utc(2026, 3, 21, 9),
+    ]
+
+
+def test_ranges_are_in_the_market_time_zone():
+    # 01:00 in Jerusalem on the 10th is still the 9th in UTC.
+    schedule = {"frequency": "daily", "times": ["01:00"]}
+    periods = [{"start": "2026-01-10T00:00", "end": "2026-01-10T23:59"}]
+
+    found = payout_times(schedule, JERUSALEM, utc(2026, 1, 1), utc(2026, 1, 31), periods)
+
+    assert found == [utc(2026, 1, 9, 23)]
+
+
+def moment_text(moment: datetime) -> str:
+    return moment.strftime("%Y-%m-%dT%H:%M")
+
+
+def test_an_allowance_whose_ranges_are_over_says_so_and_stays(member):
+    past = {"end": moment_text(days_ago(1))}
+    future = {"end": moment_text(days_ago(-1))}
 
     market = create_market(
-        member(), allowance("Old", ends_on=yesterday), allowance("Current", ends_on=tomorrow)
+        member(),
+        allowance("Old", periods=[past]),
+        allowance("Current", periods=[past, future]),
+        allowance("Always"),
+    ).json()
+
+    assert [a["ended"] for a in market["allowances"]] == [True, False, False]
+    assert market["allowances"][0]["periods"] == [{"start": None, "end": past["end"]}]
+
+
+def test_specific_times_that_passed_have_ended(member):
+    def specific(moment):
+        return {"frequency": "specific", "moments": [moment_text(moment)]}
+
+    market = create_market(
+        member(),
+        allowance("Done", schedule=specific(days_ago(1))),
+        allowance("Coming", schedule=specific(days_ago(-1))),
     ).json()
 
     assert [a["ended"] for a in market["allowances"]] == [True, False]
-    assert market["allowances"][0]["ends_on"] == yesterday
 
 
-def test_nothing_is_paid_after_the_last_day(db, member):
+def test_nothing_is_paid_after_the_range(db, member):
     client = member()
-    two_days_ago = (datetime.now(UTC) - timedelta(days=2)).date().isoformat()
-    market_id = create_market(client, allowance(ends_on=two_days_ago)).json()["id"]
+    two_days_ago = moment_text(days_ago(2))
+    market_id = create_market(client, allowance(periods=[{"end": two_days_ago}])).json()["id"]
     rewind(db, 5)
 
-    # From five days ago to the end of two days ago: at most four days of two payouts.
+    # From five days ago until two days ago: at most three days of two payouts.
     balance = client.get(f"/markets/{market_id}").json()["my_balance"]
     assert 0 < balance <= 4 * 2 * 10
 
 
-def test_nothing_is_paid_before_the_first_day(db, member):
+def test_nothing_is_paid_before_the_range(db, member):
     client = member()
-    tomorrow = (datetime.now(UTC) + timedelta(days=1)).date().isoformat()
-    market_id = create_market(client, allowance(starts_on=tomorrow)).json()["id"]
+    tomorrow = moment_text(days_ago(-1))
+    market_id = create_market(client, allowance(periods=[{"start": tomorrow}])).json()["id"]
     rewind(db, 3)
 
     assert client.get(f"/markets/{market_id}").json()["my_balance"] == 0

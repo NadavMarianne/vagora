@@ -1,10 +1,11 @@
 """Allowances: scheduled coins for members, paid by catching up (see decision 0017).
 
 A market can have any number of allowances, each with its own name, amount, and schedule
-(daily, weekly, monthly, yearly, or once). Each goes to everyone or only to chosen members, and
-can be valid only from or until a day (decided 2026-11-27). Nothing runs on a timer. Whenever a
-market is used, every member gets the payouts that came due since they were last paid, each
-dated with its scheduled time and named after its allowance.
+(daily, weekly, monthly, yearly, or on specific dates and times). Each goes to everyone or only
+to chosen members, and can be valid only within some ranges of time (decided 2026-11-27 and
+2026-12-05). Nothing runs on a timer. Whenever a market is used, every member gets the payouts
+that came due since they were last paid, each dated with its scheduled time and named after its
+allowance.
 """
 
 import calendar
@@ -28,8 +29,10 @@ Weekday = Literal["monday", "tuesday", "wednesday", "thursday", "friday", "satur
 DayOfMonth = Annotated[int, Field(ge=1, le=31)]
 # "MM-DD": a day of the year, for yearly allowances.
 DayOfYear = Annotated[str, StringConstraints(pattern=r"^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")]
-# "YYYY-MM-DD".
-Day = Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}$")]
+# "YYYY-MM-DDTHH:MM": a date and time in the market's time zone.
+Moment = Annotated[
+    str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$")
+]
 AllowanceName = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)
 ]
@@ -37,11 +40,20 @@ AllowanceName = Annotated[
 AllowanceAmount = Annotated[int, Field(ge=1, le=1_000_000_000)]
 
 
+def real_moment(text: str) -> datetime:
+    """A "YYYY-MM-DDTHH:MM" date and time (without a time zone), or a clear error."""
+    try:
+        return datetime.fromisoformat(text)
+    except ValueError:
+        raise ValueError(f"{text[:10]} isn't a real date.") from None
+
+
 class AllowanceSchedule(BaseModel):
     """When an allowance is paid. Times are in the market's time zone."""
 
-    frequency: Literal["daily", "weekly", "monthly", "yearly", "once"]
-    times: list[ClockTime] = Field(min_length=1, max_length=24)
+    frequency: Literal["daily", "weekly", "monthly", "yearly", "specific"]
+    # Every frequency but "specific": the times of day it's paid.
+    times: list[ClockTime] = Field(default=[], max_length=24)
     # Weekly only: which days of the week.
     weekdays: list[Weekday] = []
     # Monthly only: which dates. A date a month doesn't have (like the 31st) means its last day.
@@ -49,11 +61,16 @@ class AllowanceSchedule(BaseModel):
     # Yearly only: which days of the year, like "12-11". February 29th means the 28th in other
     # years.
     dates: list[DayOfYear] = []
-    # Once only: the day it's paid.
-    on: Day | None = None
+    # Specific only: each date and time it's paid.
+    moments: list[Moment] = Field(default=[], max_length=100)
 
     @model_validator(mode="after")
     def fits_frequency(self) -> Self:
+        specific = self.frequency == "specific"
+        if specific and not self.moments:
+            raise ValueError("Add at least one date and time.")
+        if not specific and not self.times:
+            raise ValueError("Add at least one time.")
         if self.frequency == "weekly" and not self.weekdays:
             raise ValueError("A weekly allowance needs at least one weekday.")
         if self.frequency == "monthly" and not self.days:
@@ -63,28 +80,34 @@ class AllowanceSchedule(BaseModel):
                 raise ValueError("A yearly allowance needs at least one date.")
             for day in self.dates:
                 # A real day of the year (checked in a leap year, so February 29th counts).
-                real_day(f"2024-{day}")
-        if self.frequency == "once":
-            if self.on is None:
-                raise ValueError("A one-time allowance needs a date.")
-            real_day(self.on)
+                real_moment(f"2024-{day}T00:00")
+        for moment in self.moments:
+            real_moment(moment)
         # Keep only what this frequency uses, sorted and without repeats.
-        self.times = sorted(set(self.times))
+        self.times = [] if specific else sorted(set(self.times))
         self.weekdays = (
             sorted(set(self.weekdays), key=WEEKDAYS.index) if self.frequency == "weekly" else []
         )
         self.days = sorted(set(self.days)) if self.frequency == "monthly" else []
         self.dates = sorted(set(self.dates)) if self.frequency == "yearly" else []
-        self.on = self.on if self.frequency == "once" else None
+        self.moments = sorted(set(self.moments)) if specific else []
         return self
 
 
-def real_day(text: str) -> date:
-    """A "YYYY-MM-DD" day, or a clear error if there's no such day."""
-    try:
-        return date.fromisoformat(text)
-    except ValueError:
-        raise ValueError(f"{text} isn't a real date.") from None
+class ValidityRange(BaseModel):
+    """A range of time an allowance is valid in, both ends included, in the market's time zone.
+    A missing start means since always, and a missing end means forever."""
+
+    start: Moment | None = None
+    end: Moment | None = None
+
+    @model_validator(mode="after")
+    def in_order(self) -> Self:
+        start = real_moment(self.start) if self.start else None
+        end = real_moment(self.end) if self.end else None
+        if start and end and end < start:
+            raise ValueError("A validity range can't end before it starts.")
+        return self
 
 
 class AllowanceIn(BaseModel):
@@ -97,18 +120,8 @@ class AllowanceIn(BaseModel):
     schedule: AllowanceSchedule
     # Who gets it, by username. None means everyone, including people who join later.
     recipients: list[str] | None = Field(default=None, min_length=1)
-    # Valid only from and until these days (both included), in the market's time zone. None
-    # means no limit: by default an allowance starts now and never ends.
-    starts_on: Day | None = None
-    ends_on: Day | None = None
-
-    @model_validator(mode="after")
-    def valid_period(self) -> Self:
-        start = real_day(self.starts_on) if self.starts_on else None
-        end = real_day(self.ends_on) if self.ends_on else None
-        if start and end and end < start:
-            raise ValueError("An allowance can't end before it starts.")
-        return self
+    # When it's valid. Empty means always: by default an allowance starts now and never ends.
+    periods: list[ValidityRange] = Field(default=[], max_length=20)
 
 
 class AllowanceView(BaseModel):
@@ -118,9 +131,8 @@ class AllowanceView(BaseModel):
     enabled: bool
     schedule: AllowanceSchedule
     recipients: list[str] | None
-    starts_on: str | None
-    ends_on: str | None
-    # It won't pay anymore: its last valid day has passed, or a one-time one was paid.
+    periods: list[ValidityRange]
+    # It won't pay anymore: its validity ranges are over, or its specific times have passed.
     ended: bool
 
 
@@ -138,28 +150,40 @@ def allowance_view(allowance: Allowance) -> AllowanceView:
             if allowance.recipients is None
             else [names[i] for i in allowance.recipients if i in names]
         ),
-        starts_on=allowance.starts_on.isoformat() if allowance.starts_on else None,
-        ends_on=allowance.ends_on.isoformat() if allowance.ends_on else None,
+        periods=[ValidityRange(**p) for p in allowance.periods],
         ended=has_ended(allowance, market.time_zone),
     )
 
 
+def local(moment: str, zone: ZoneInfo) -> datetime:
+    """A stored "YYYY-MM-DDTHH:MM" as a moment in the market's time zone."""
+    return datetime.fromisoformat(moment).replace(tzinfo=zone)
+
+
+def in_periods(moment: datetime, periods: list[dict], zone: ZoneInfo) -> bool:
+    """Whether a moment falls within any of the ranges. No ranges means always."""
+    if not periods:
+        return True
+    return any(
+        (p.get("start") is None or local(p["start"], zone) <= moment)
+        and (p.get("end") is None or moment <= local(p["end"], zone))
+        for p in periods
+    )
+
+
 def has_ended(allowance: Allowance, time_zone: str) -> bool:
-    """Whether an allowance won't pay anymore: no payout is left after now."""
+    """Whether an allowance won't pay anymore. It isn't deleted: changing it starts it again."""
     zone = ZoneInfo(time_zone)
     now = datetime.now(UTC)
-    if allowance.schedule["frequency"] == "once":
-        day = date.fromisoformat(allowance.schedule["on"])
-        end_of_day = datetime.combine(day, time.max, tzinfo=zone)
-        return not payout_times(
-            allowance.schedule,
-            time_zone,
-            now,
-            end_of_day,
-            allowance.starts_on,
-            allowance.ends_on,
+    periods = allowance.periods or []
+    if allowance.schedule["frequency"] == "specific":
+        return not any(
+            moment > now and in_periods(moment, periods, zone)
+            for moment in (local(m, zone) for m in allowance.schedule.get("moments", []))
         )
-    return allowance.ends_on is not None and now.astimezone(zone).date() > allowance.ends_on
+    return bool(periods) and all(
+        p.get("end") is not None and local(p["end"], zone) < now for p in periods
+    )
 
 
 class UnknownAllowance(ValueError):
@@ -172,8 +196,6 @@ def is_payday(schedule: dict, day: date) -> bool:
         return True
     if frequency == "weekly":
         return WEEKDAYS[day.weekday()] in schedule["weekdays"]
-    if frequency == "once":
-        return day.isoformat() == schedule.get("on")
     if frequency == "yearly":
         dates = schedule.get("dates", [])
         if day.strftime("%m-%d") in dates:
@@ -192,27 +214,33 @@ def payout_times(
     time_zone: str,
     after: datetime,
     until: datetime,
-    starts_on: date | None = None,
-    ends_on: date | None = None,
+    periods: list[dict] | None = None,
 ) -> list[datetime]:
-    """Every scheduled payout after `after` and up to and including `until`, in UTC, on days
-    from `starts_on` to `ends_on` (in the market's time zone) when those are set."""
+    """Every scheduled payout after `after` and up to and including `until`, in UTC, that falls
+    within the validity ranges (when there are any)."""
     zone = ZoneInfo(time_zone)
-    clock_times = [time.fromisoformat(t) for t in schedule["times"]]
+    periods = periods or []
     found = set()
-    day = after.astimezone(zone).date()
-    last = until.astimezone(zone).date()
-    if starts_on is not None:
-        day = max(day, starts_on)
-    if ends_on is not None:
-        last = min(last, ends_on)
-    while day <= last:
-        if is_payday(schedule, day):
-            for clock_time in clock_times:
-                moment = datetime.combine(day, clock_time, tzinfo=zone).astimezone(UTC)
-                if after < moment <= until:
-                    found.add(moment)
-        day += timedelta(days=1)
+    if schedule["frequency"] == "specific":
+        candidates = [local(m, zone) for m in schedule.get("moments", [])]
+    else:
+        clock_times = [time.fromisoformat(t) for t in schedule["times"]]
+        day = after.astimezone(zone).date()
+        last = until.astimezone(zone).date()
+        # Skip days outside every range, so a range far in the future doesn't cost a long walk.
+        if periods and all(p.get("start") for p in periods):
+            day = max(day, min(local(p["start"], zone).date() for p in periods))
+        if periods and all(p.get("end") for p in periods):
+            last = min(last, max(local(p["end"], zone).date() for p in periods))
+        candidates = []
+        while day <= last:
+            if is_payday(schedule, day):
+                candidates += [datetime.combine(day, t, tzinfo=zone) for t in clock_times]
+            day += timedelta(days=1)
+    for moment in candidates:
+        moment = moment.astimezone(UTC)
+        if after < moment <= until and in_periods(moment, periods, zone):
+            found.add(moment)
     return sorted(found)
 
 
@@ -243,8 +271,7 @@ def pay_due(db: Session, market: Market) -> bool:
                     market.time_zone,
                     max(last_paid, allowance.counting_from),
                     until,
-                    allowance.starts_on,
-                    allowance.ends_on,
+                    allowance.periods,
                 )
             ),
             key=lambda payout: (payout[0], payout[1].id),
@@ -280,7 +307,7 @@ def replace_allowances(market: Market, wanted: list[AllowanceIn]) -> None:
     """Makes the market's allowances match the list the app sent. The caller commits.
 
     Allowances with an `id` are updated, ones without are added, and missing ones are removed.
-    An allowance whose timing, people or valid days changed, or that was switched on, starts
+    An allowance whose timing, people or validity ranges changed, or that was switched on, starts
     fresh from now, so nothing from before is paid. Renaming it or changing its amount doesn't.
     """
     now = datetime.now(UTC)
@@ -290,14 +317,13 @@ def replace_allowances(market: Market, wanted: list[AllowanceIn]) -> None:
     kept: list[Allowance] = []
     for item in wanted:
         schedule = item.schedule.model_dump()
+        periods = [p.model_dump() for p in item.periods]
         recipients = None
         if item.recipients is not None:
             unknown = [name for name in item.recipients if name not in ids]
             if unknown:
                 raise UnknownAllowance(f"{unknown[0]} isn't in this market.")
             recipients = sorted({ids[name] for name in item.recipients})
-        starts_on = date.fromisoformat(item.starts_on) if item.starts_on else None
-        ends_on = date.fromisoformat(item.ends_on) if item.ends_on else None
         if item.id is None:
             kept.append(
                 Allowance(
@@ -306,8 +332,7 @@ def replace_allowances(market: Market, wanted: list[AllowanceIn]) -> None:
                     enabled=item.enabled,
                     schedule=schedule,
                     recipients=recipients,
-                    starts_on=starts_on,
-                    ends_on=ends_on,
+                    periods=periods,
                     counting_from=now,
                 )
             )
@@ -318,8 +343,7 @@ def replace_allowances(market: Market, wanted: list[AllowanceIn]) -> None:
         if (
             allowance.schedule != schedule
             or allowance.recipients != recipients
-            or allowance.starts_on != starts_on
-            or allowance.ends_on != ends_on
+            or allowance.periods != periods
             or (item.enabled and not allowance.enabled)
         ):
             allowance.counting_from = now
@@ -328,8 +352,7 @@ def replace_allowances(market: Market, wanted: list[AllowanceIn]) -> None:
         allowance.enabled = item.enabled
         allowance.schedule = schedule
         allowance.recipients = recipients
-        allowance.starts_on = starts_on
-        allowance.ends_on = ends_on
+        allowance.periods = periods
         kept.append(allowance)
     # Anything not in the list is removed (delete-orphan on Market.allowances).
     market.allowances = kept

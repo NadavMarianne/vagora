@@ -1,12 +1,11 @@
 """Database tables."""
 
-from datetime import date, datetime
+from datetime import datetime
 from enum import StrEnum
 
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
-    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -84,9 +83,9 @@ class Allowance(Base):
     )
     # Who gets it: user IDs, or None for everyone (including people who join later).
     recipients: Mapped[list[int] | None] = mapped_column(JSONB)
-    # Valid only from and until these days (both included), in the market's time zone.
-    starts_on: Mapped[date | None] = mapped_column(Date)
-    ends_on: Mapped[date | None] = mapped_column(Date)
+    # When it's valid: a list of ranges like {"start": "2026-12-11T09:00", "end": null}, in the
+    # market's time zone. Empty means always. See ValidityRange in app/allowance.py.
+    periods: Mapped[list[dict]] = mapped_column(JSONB, server_default="[]")
 
     market: Mapped[Market] = relationship(back_populates="allowances")
 

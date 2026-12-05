@@ -4,15 +4,19 @@ export type Weekday =
   "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
 
 export type AllowanceSchedule = {
-  frequency: "daily" | "weekly" | "monthly" | "yearly" | "once";
-  times: string[]; // "HH:MM"
+  frequency: "daily" | "weekly" | "monthly" | "yearly" | "specific";
+  /** Every frequency but "specific": times of day, "HH:MM". */
+  times: string[];
   weekdays: Weekday[];
   days: number[]; // 1 to 31
   /** Yearly: days of the year, "MM-DD". */
   dates?: string[];
-  /** Once: the day, "YYYY-MM-DD". */
-  on?: string | null;
+  /** Specific: each date and time, "YYYY-MM-DDTHH:MM". */
+  moments?: string[];
 };
+
+/** A range of time, both ends included ("YYYY-MM-DDTHH:MM"); null means no limit. */
+export type ValidityRange = { start: string | null; end: string | null };
 
 /** Coins members get on a schedule. A new one has no `id` yet. */
 export type Allowance = {
@@ -23,9 +27,8 @@ export type Allowance = {
   schedule: AllowanceSchedule;
   /** Who gets it, by username; null means everyone, including people who join later. */
   recipients?: string[] | null;
-  /** Valid only from and until these days ("YYYY-MM-DD", in the market's time zone). */
-  starts_on?: string | null;
-  ends_on?: string | null;
+  /** When it's valid; empty means always. In the market's time zone. */
+  periods?: ValidityRange[];
   /** From the backend: it won't pay anymore. */
   ended?: boolean;
 };
