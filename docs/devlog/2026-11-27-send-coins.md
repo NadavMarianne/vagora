@@ -27,3 +27,5 @@
 - "Who gets it" is one row: a bold Everyone chip, then the people. Everyone turns all of them on, and picking all of them turns Everyone on.
 - "How often", "Who gets it" and "Validity ranges" fold, and each range folds inside "Validity ranges".
 - Removing an allowance needs a second tap.
+- Added an hourly schedule: every hour at chosen minutes past the hour (:00 by default).
+- Fold titles kept short: an allowance shows its name and amount with the currency, How often shows just the kind (Specific shows how many), Who gets it shows a share like 50% (1), and Allowances shows how many are inactive.

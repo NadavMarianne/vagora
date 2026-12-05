@@ -290,27 +290,22 @@ function WhenRow({
 
 const showWhen = (when: When) => (when.date.trim() === "" ? null : `${when.date} ${when.time}`);
 
-/** A short line for how often, like "weekly Sun, Wed · 09:00". */
+const FREQUENCIES: { value: AllowanceSchedule["frequency"]; label: string }[] = [
+  { value: "hourly", label: "Hourly" },
+  { value: "daily", label: "Daily" },
+  { value: "weekly", label: "Weekly" },
+  { value: "monthly", label: "Monthly" },
+  { value: "yearly", label: "Yearly" },
+  { value: "specific", label: "Specific" },
+];
+
+/** Just the kind, like "Weekly", or "Specific (3)" with how many dates and times. */
 function howOften(schedule: DraftSchedule): string {
-  const { frequency, weekdays, days, times, dates = [], moments } = schedule;
-  if (frequency === "specific") {
-    const shown = moments.slice(0, 2).map((m) => showWhen(m) ?? "?");
-    return `on ${shown.join(", ")}${moments.length > 2 ? ` +${moments.length - 2}` : ""}`;
-  }
-  const when =
-    frequency === "weekly"
-      ? `weekly ${WEEKDAYS.filter((d) => weekdays.includes(d.value))
-          .map((d) => d.label)
-          .join(", ")}`
-      : frequency === "monthly"
-        ? `monthly on ${days.join(", ")}`
-        : frequency === "yearly"
-          ? `yearly on ${dates
-              .map((d) => `${MONTHS[Number(d.slice(0, 2)) - 1]} ${Number(d.slice(3))}`)
-              .join(", ")}`
-          : "daily";
-  return `${when} · ${times.join(", ")}`;
+  const label = FREQUENCIES.find((f) => f.value === schedule.frequency)?.label ?? "";
+  return schedule.frequency === "specific" ? `${label} (${schedule.moments.length})` : label;
 }
+
+const MINUTE_CHIPS = Array.from({ length: 12 }, (_, i) => ({ value: i * 5, label: `:${pad(i * 5)}` }));
 
 /** Whether it pays right now: switched on and not ended. */
 const active = (allowance: DraftAllowance) => allowance.enabled && !allowance.ended;
@@ -381,22 +376,30 @@ function HowOften({
   return (
     <Foldable title={`How often: ${howOften(schedule)}`}>
       <Chips
-        options={[
-          { value: "daily", label: "Daily" },
-          { value: "weekly", label: "Weekly" },
-          { value: "monthly", label: "Monthly" },
-          { value: "yearly", label: "Yearly" },
-          { value: "specific", label: "Specific" },
-        ]}
+        options={FREQUENCIES}
         selected={[schedule.frequency]}
         onChange={([frequency]) =>
           onChange(
             frequency === "specific" && moments.length === 0
               ? { frequency, moments: [{ date: today(), time: "09:00" }] }
-              : { frequency },
+              : frequency === "hourly" && !schedule.minutes?.length
+                ? { frequency, minutes: [0] }
+                : { frequency },
           )
         }
       />
+      {schedule.frequency === "hourly" && (
+        <>
+          <Chips
+            label="Minutes past each hour"
+            multiple
+            options={MINUTE_CHIPS}
+            selected={schedule.minutes ?? []}
+            onChange={(minutes) => onChange({ minutes })}
+          />
+          <Body>Every hour, day and night, at these minutes.</Body>
+        </>
+      )}
       {schedule.frequency === "weekly" && (
         <Chips
           label="Which days"
@@ -437,7 +440,9 @@ function HowOften({
       {schedule.frequency === "specific" ? (
         <SpecificEditor moments={moments} onChange={setMoments} />
       ) : (
-        <TimesEditor times={schedule.times} onChange={(times) => onChange({ times })} />
+        schedule.frequency !== "hourly" && (
+          <TimesEditor times={schedule.times} onChange={(times) => onChange({ times })} />
+        )
       )}
       <Body>Times and dates are in the market’s time zone.</Body>
     </Foldable>
@@ -552,10 +557,12 @@ function ConfirmButton({ title, onConfirm }: { title: string; onConfirm: () => v
 function AllowanceEditor({
   value,
   members,
+  currency,
   onChange,
   onRemove,
 }: {
   value: DraftAllowance;
+  currency: string;
   /** The market's members, to choose who gets it (none yet when creating a market). */
   members: Member[];
   onChange: (value: DraftAllowance) => void;
@@ -564,7 +571,10 @@ function AllowanceEditor({
   const set = (changes: Partial<DraftAllowance>) => onChange({ ...value, ...changes });
 
   return (
-    <Foldable title={`${value.name || "New allowance"} · ${value.amount}`} startOpen={!value.id}>
+    <Foldable
+      title={`${value.name || "New allowance"} · ${value.amount} ${currency}`.trim()}
+      startOpen={!value.id}
+    >
       <Field
         label="Name (shown on each payment)"
         value={value.name}
@@ -601,10 +611,13 @@ function AllowanceEditor({
 export function MarketSettingsForm({
   value,
   onChange,
+  currency,
   members = [],
 }: {
   value: SettingsDraft;
   onChange: (value: SettingsDraft) => void;
+  /** The market's currency name, shown with amounts. */
+  currency: string;
   /** The market's members, for choosing who gets an allowance. */
   members?: Member[];
 }) {
@@ -647,7 +660,8 @@ export function MarketSettingsForm({
 
       <Foldable title={allowancesTitle}>
         <Body>
-          Coins members get on a schedule: daily, weekly, monthly, yearly, or on specific dates.
+          Coins members get on a schedule: hourly, daily, weekly, monthly, yearly, or on specific
+          dates.
           Add as many as you like.
         </Body>
         {value.allowances.map((allowance) => (
@@ -655,6 +669,7 @@ export function MarketSettingsForm({
             key={allowance.key}
             value={allowance}
             members={members}
+            currency={currency}
             onChange={(changed) =>
               setAllowances(value.allowances.map((a) => (a.key === allowance.key ? changed : a)))
             }

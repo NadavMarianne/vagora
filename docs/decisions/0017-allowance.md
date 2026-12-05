@@ -9,6 +9,7 @@ Each allowance gives its members the same amount of coins on a flexible schedule
 
 | Frequency | The market picks | Example |
 |---|---|---|
+| Hourly (2026-12-05) | Every hour, at chosen minutes past the hour | :00 and :30 |
 | Daily | One or more times a day | 09:00 and 21:00 |
 | Weekly | One or more weekdays, and time(s) | Sunday and Wednesday at 10:00 |
 | Monthly | One or more dates, and time(s) | The 1st and the 15th at 08:00 |

@@ -1,7 +1,7 @@
 """Allowances: scheduled coins for members, paid by catching up (see decision 0017).
 
 A market can have any number of allowances, each with its own name, amount, and schedule
-(daily, weekly, monthly, yearly, or on specific dates and times). Each goes to everyone or only
+(hourly, daily, weekly, monthly, yearly, or on specific dates and times). Each goes to everyone or only
 to chosen members, and can be valid only within some ranges of time (decided 2026-11-27 and
 2026-12-05). Nothing runs on a timer. Whenever a market is used, every member gets the payouts
 that came due since they were last paid, each dated with its scheduled time and named after its
@@ -27,6 +27,7 @@ WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 ClockTime = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 Weekday = Literal["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 DayOfMonth = Annotated[int, Field(ge=1, le=31)]
+MinuteOfHour = Annotated[int, Field(ge=0, le=59)]
 # "MM-DD": a day of the year, for yearly allowances.
 DayOfYear = Annotated[str, StringConstraints(pattern=r"^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")]
 # "YYYY-MM-DDTHH:MM": a date and time in the market's time zone.
@@ -49,8 +50,10 @@ def real_moment(text: str) -> datetime:
 class AllowanceSchedule(BaseModel):
     """When an allowance is paid. Times are in the market's time zone."""
 
-    frequency: Literal["daily", "weekly", "monthly", "yearly", "specific"]
-    # Every frequency but "specific": the times of day it's paid.
+    frequency: Literal["hourly", "daily", "weekly", "monthly", "yearly", "specific"]
+    # Hourly only: the minutes past each hour it's paid, like [0, 30].
+    minutes: list[MinuteOfHour] = Field(default=[], max_length=60)
+    # Daily, weekly, monthly and yearly: the times of day it's paid.
     times: list[ClockTime] = Field(default=[], max_length=24)
     # Weekly only: which days of the week.
     weekdays: list[Weekday] = []
@@ -65,9 +68,12 @@ class AllowanceSchedule(BaseModel):
     @model_validator(mode="after")
     def fits_frequency(self) -> Self:
         specific = self.frequency == "specific"
+        hourly = self.frequency == "hourly"
         if specific and not self.moments:
             raise ValueError("Add at least one date and time.")
-        if not specific and not self.times:
+        if hourly and not self.minutes:
+            raise ValueError("Pick at least one minute past the hour.")
+        if not (specific or hourly) and not self.times:
             raise ValueError("Add at least one time.")
         if self.frequency == "weekly" and not self.weekdays:
             raise ValueError("A weekly allowance needs at least one weekday.")
@@ -82,7 +88,8 @@ class AllowanceSchedule(BaseModel):
         for moment in self.moments:
             real_moment(moment)
         # Keep only what this frequency uses, sorted and without repeats.
-        self.times = [] if specific else sorted(set(self.times))
+        self.minutes = sorted(set(self.minutes)) if hourly else []
+        self.times = [] if specific or hourly else sorted(set(self.times))
         self.weekdays = (
             sorted(set(self.weekdays), key=WEEKDAYS.index) if self.frequency == "weekly" else []
         )
@@ -190,7 +197,7 @@ class UnknownAllowance(ValueError):
 
 def is_payday(schedule: dict, day: date) -> bool:
     frequency = schedule["frequency"]
-    if frequency == "daily":
+    if frequency in ("hourly", "daily"):
         return True
     if frequency == "weekly":
         return WEEKDAYS[day.weekday()] in schedule["weekdays"]
@@ -222,7 +229,10 @@ def payout_times(
     if schedule["frequency"] == "specific":
         candidates = [local(m, zone) for m in schedule.get("moments", [])]
     else:
-        clock_times = [time.fromisoformat(t) for t in schedule["times"]]
+        if schedule["frequency"] == "hourly":
+            clock_times = [time(h, m) for h in range(24) for m in schedule.get("minutes", [])]
+        else:
+            clock_times = [time.fromisoformat(t) for t in schedule["times"]]
         day = after.astimezone(zone).date()
         last = until.astimezone(zone).date()
         # Skip days outside every range, so a range far in the future doesn't cost a long walk.

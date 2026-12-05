@@ -68,7 +68,12 @@ export default function MarketSettingsScreen() {
     <Screen>
       <Field label="Market name" value={name} onChangeText={setName} />
       <Field label="Currency name" value={currencyName} onChangeText={setCurrencyName} />
-      <MarketSettingsForm value={settings} onChange={setSettings} members={members} />
+      <MarketSettingsForm
+        value={settings}
+        onChange={setSettings}
+        currency={currencyName}
+        members={members}
+      />
       <Body>Any member can change these. Changing the allowance schedule starts it fresh.</Body>
       <ErrorText>{error}</ErrorText>
       <Button title="Save" onPress={save} />

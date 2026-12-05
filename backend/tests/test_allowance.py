@@ -310,6 +310,8 @@ def test_no_allowance_for_time_away(db, member):
         {"schedule": {"frequency": "yearly", "times": ["09:00"]}},
         {"schedule": {"frequency": "yearly", "times": ["09:00"], "dates": ["02-30"]}},
         {"schedule": {"frequency": "specific"}},
+        {"schedule": {"frequency": "hourly"}},
+        {"schedule": {"frequency": "hourly", "minutes": [60]}},
         {"schedule": {"frequency": "specific", "moments": ["2026-02-30T09:00"]}},
         {"schedule": {"frequency": "specific", "moments": ["2026-12-11"]}},
         {"schedule": {"frequency": "once", "times": ["09:00"]}},
@@ -340,6 +342,7 @@ def test_schedule_is_tidied(member):
         "days": [],
         "dates": [],
         "moments": [],
+        "minutes": [],
     }
 
 
@@ -365,6 +368,19 @@ def test_february_29th_is_the_28th_in_other_years():
     found = payout_times(schedule, "UTC", utc(2027, 1, 1), utc(2028, 12, 31))
 
     assert found == [utc(2027, 2, 28, 9), utc(2028, 2, 29, 9)]
+
+
+def test_hourly_at_chosen_minutes():
+    schedule = {"frequency": "hourly", "minutes": [30, 0]}
+
+    found = payout_times(schedule, "UTC", utc(2026, 3, 1, 9, 10), utc(2026, 3, 1, 11))
+
+    assert found == [
+        utc(2026, 3, 1, 9, 30),
+        utc(2026, 3, 1, 10),
+        utc(2026, 3, 1, 10, 30),
+        utc(2026, 3, 1, 11),
+    ]
 
 
 def test_specific_dates_and_times():

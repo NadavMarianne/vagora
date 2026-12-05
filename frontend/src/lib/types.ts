@@ -4,8 +4,10 @@ export type Weekday =
   "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
 
 export type AllowanceSchedule = {
-  frequency: "daily" | "weekly" | "monthly" | "yearly" | "specific";
-  /** Every frequency but "specific": times of day, "HH:MM". */
+  frequency: "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "specific";
+  /** Hourly: minutes past each hour, 0 to 59. */
+  minutes?: number[];
+  /** Daily, weekly, monthly and yearly: times of day, "HH:MM". */
   times: string[];
   weekdays: Weekday[];
   days: number[]; // 1 to 31
