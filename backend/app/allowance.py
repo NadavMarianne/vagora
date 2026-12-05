@@ -30,9 +30,7 @@ DayOfMonth = Annotated[int, Field(ge=1, le=31)]
 # "MM-DD": a day of the year, for yearly allowances.
 DayOfYear = Annotated[str, StringConstraints(pattern=r"^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")]
 # "YYYY-MM-DDTHH:MM": a date and time in the market's time zone.
-Moment = Annotated[
-    str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$")
-]
+Moment = Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$")]
 AllowanceName = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)
 ]
