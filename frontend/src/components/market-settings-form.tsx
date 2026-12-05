@@ -312,11 +312,8 @@ function howOften(schedule: DraftSchedule): string {
   return `${when} · ${times.join(", ")}`;
 }
 
-/** A short line describing an allowance, like "10 · weekly Sun, Wed · 09:00". */
-function summary(allowance: DraftAllowance): string {
-  const state = allowance.ended ? " (ended)" : allowance.enabled ? "" : " (off)";
-  return `${allowance.amount} · ${howOften(allowance.schedule)}${state}`;
-}
+/** Whether it pays right now: switched on and not ended. */
+const active = (allowance: DraftAllowance) => allowance.enabled && !allowance.ended;
 
 const EVERYONE = "\u0000everyone"; // can't be a username
 
@@ -333,7 +330,8 @@ function WhoGetsIt({
   const styles = useStyles(makeStyles);
   const everyone = recipients == null;
   const chosen = everyone ? members.map((m) => m.username) : recipients;
-  const names = members.filter((m) => chosen.includes(m.username)).map((m) => m.display_name);
+  const count = members.filter((m) => chosen.includes(m.username)).length;
+  const percent = Math.round((count / members.length) * 100);
 
   function change(selected: string[]) {
     const pressedEveryone = selected.includes(EVERYONE) !== everyone;
@@ -344,7 +342,7 @@ function WhoGetsIt({
 
   return (
     <Foldable
-      title={`Who gets it: ${everyone ? "Everyone" : names.join(", ") || "nobody yet"}`}
+      title={`Who gets it: ${percent}% (${count})`}
     >
       <Chips
         multiple
@@ -566,7 +564,7 @@ function AllowanceEditor({
   const set = (changes: Partial<DraftAllowance>) => onChange({ ...value, ...changes });
 
   return (
-    <Foldable title={`${value.name || "New allowance"}: ${summary(value)}`} startOpen={!value.id}>
+    <Foldable title={`${value.name || "New allowance"} · ${value.amount}`} startOpen={!value.id}>
       <Field
         label="Name (shown on each payment)"
         value={value.name}
@@ -613,6 +611,10 @@ export function MarketSettingsForm({
   const set = (changes: Partial<SettingsDraft>) => onChange({ ...value, ...changes });
   const setAllowances = (allowances: DraftAllowance[]) => set({ allowances });
 
+  const inactive = value.allowances.filter((a) => !active(a)).length;
+  const allowancesTitle =
+    `Allowances (${value.allowances.length})` + (inactive > 0 ? ` (${inactive} inactive)` : "");
+
   function addAllowance() {
     setAllowances([
       ...value.allowances,
@@ -643,7 +645,7 @@ export function MarketSettingsForm({
         />
       </Foldable>
 
-      <Foldable title={`Allowances (${value.allowances.length})`}>
+      <Foldable title={allowancesTitle}>
         <Body>
           Coins members get on a schedule: daily, weekly, monthly, yearly, or on specific dates.
           Add as many as you like.
