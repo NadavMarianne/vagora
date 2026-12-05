@@ -80,6 +80,11 @@ function today(): string {
   return `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}`;
 }
 
+function timeNow(): string {
+  const now = new Date();
+  return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
+
 // Allowances being edited carry a key, so each keeps its place on screen while others are
 // added or removed. Their dates and times are kept as typed. Neither goes to the backend as is.
 type DraftRange = { key: string; start: When; end: When };
@@ -520,7 +525,8 @@ function ValidityRanges({
             ...periods,
             {
               key: `new-r${nextKey++}`,
-              start: { date: today(), time: "00:00" },
+              // Starts now: nothing before an allowance is saved is ever paid anyway.
+              start: { date: today(), time: timeNow() },
               end: { date: "", time: "23:59" },
             },
           ])
