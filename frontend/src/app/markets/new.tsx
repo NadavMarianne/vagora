@@ -41,7 +41,7 @@ export default function NewMarket() {
         placeholder="e.g. hearts"
       />
       <Body>Everything else has a sensible default. Open Settings to change it.</Body>
-      <MarketSettingsForm value={settings} onChange={setSettings} />
+      <MarketSettingsForm value={settings} onChange={setSettings} currency={currencyName} />
       <ErrorText>{error}</ErrorText>
       <Button title="Create market" onPress={create} />
     </Screen>

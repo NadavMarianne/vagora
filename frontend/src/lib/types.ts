@@ -4,19 +4,35 @@ export type Weekday =
   "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
 
 export type AllowanceSchedule = {
-  frequency: "daily" | "weekly" | "monthly";
-  times: string[]; // "HH:MM"
+  frequency: "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "specific";
+  /** Hourly: minutes past each hour, 0 to 59. */
+  minutes?: number[];
+  /** Daily, weekly, monthly and yearly: times of day, "HH:MM". */
+  times: string[];
   weekdays: Weekday[];
   days: number[]; // 1 to 31
+  /** Yearly: days of the year, "MM-DD". */
+  dates?: string[];
+  /** Specific: each date and time, "YYYY-MM-DDTHH:MM". */
+  moments?: string[];
 };
 
-/** Coins every member gets on a schedule. A new one has no `id` yet. */
+/** A range of time, both ends included ("YYYY-MM-DDTHH:MM"); null means no limit. */
+export type ValidityRange = { start: string | null; end: string | null };
+
+/** Coins members get on a schedule. A new one has no `id` yet. */
 export type Allowance = {
   id?: number;
   name: string;
   amount: number;
   enabled: boolean;
   schedule: AllowanceSchedule;
+  /** Who gets it, by username; null means everyone, including people who join later. */
+  recipients?: string[] | null;
+  /** When it's valid; empty means always. In the market's time zone. */
+  periods?: ValidityRange[];
+  /** From the backend: it won't pay anymore. */
+  ended?: boolean;
 };
 
 /** The settings a market can change (everything except its name and currency name). */

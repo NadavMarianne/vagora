@@ -63,7 +63,7 @@ class Market(Base):
 
 
 class Allowance(Base):
-    """Coins every member gets on a schedule. A market can have any number of them."""
+    """Coins members get on a schedule. A market can have any number of them."""
 
     __tablename__ = "allowances"
     __table_args__ = (CheckConstraint("amount > 0", name="allowance_amount_positive"),)
@@ -81,6 +81,11 @@ class Allowance(Base):
     counting_from: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    # Who gets it: user IDs, or None for everyone (including people who join later).
+    recipients: Mapped[list[int] | None] = mapped_column(JSONB)
+    # When it's valid: a list of ranges like {"start": "2026-12-11T09:00", "end": null}, in the
+    # market's time zone. Empty means always. See ValidityRange in app/allowance.py.
+    periods: Mapped[list[dict]] = mapped_column(JSONB, server_default="[]")
 
     market: Mapped[Market] = relationship(back_populates="allowances")
 
