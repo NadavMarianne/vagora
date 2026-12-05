@@ -1,9 +1,9 @@
 """Allowances: scheduled coins for members, paid by catching up (see decision 0017).
 
 A market can have any number of allowances, each with its own name, amount, and schedule
-(hourly, daily, weekly, monthly, yearly, or on specific dates and times). Each goes to everyone or only
-to chosen members, and can be valid only within some ranges of time (decided 2026-11-27 and
-2026-12-05). Nothing runs on a timer. Whenever a market is used, every member gets the payouts
+(hourly, daily, weekly, monthly, yearly, or on specific dates and times). Each goes to
+everyone or only to chosen members, and can be valid only within some ranges of time (decided
+2026-11-27 and 2026-12-05). Nothing runs on a timer. Whenever a market is used, every member gets the payouts
 that came due since they were last paid, each dated with its scheduled time and named after its
 allowance.
 """
