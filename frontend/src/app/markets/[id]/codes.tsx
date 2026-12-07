@@ -3,10 +3,18 @@
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Modal, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import {
+    Modal,
+    Pressable,
+    Share,
+    StyleSheet,
+    Switch,
+    Text,
+    View,
+} from "react-native";
 
-import { Toggle } from "@/components/controls";
 import { DurationPicker } from "@/components/duration-picker";
+import { Tappable } from "@/components/tappable";
 import {
     Body,
     Button,
@@ -18,7 +26,7 @@ import {
 } from "@/components/ui";
 import { API_URL } from "@/config";
 import { api } from "@/lib/api";
-import { useStyles } from "@/lib/theme";
+import { useStyles, useTheme } from "@/lib/theme";
 import type { Theme } from "@/lib/themes";
 import type { InviteCode, Market } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
@@ -36,6 +44,33 @@ const STATUS: Record<InviteCode["status"], string> = {
 /** The code's link: it opens the app on the code, or a page to get the app. */
 function codeLink(code: InviteCode): string {
     return `${API_URL}/join/${code.code.replace("-", "")}`;
+}
+
+/** Copies a code, and says so for a moment. */
+function useCopy() {
+    const [copied, setCopied] = useState(false);
+    useEffect(() => {
+        if (!copied) return;
+        const timer = setTimeout(() => setCopied(false), 2000);
+        return () => clearTimeout(timer);
+    }, [copied]);
+    const copy = (code: string) => {
+        Clipboard.setStringAsync(code)
+            .then(() => setCopied(true))
+            .catch(() => {});
+    };
+    return { copied, copy };
+}
+
+/** A button that asks for a second tap ("Tap again") before it does anything. */
+function useArmed() {
+    const [armed, setArmed] = useState(false);
+    useEffect(() => {
+        if (!armed) return;
+        const timer = setTimeout(() => setArmed(false), 4000);
+        return () => clearTimeout(timer);
+    }, [armed]);
+    return { armed, arm: () => setArmed(true) };
 }
 
 function share(code: InviteCode, market: Market) {
@@ -61,16 +96,11 @@ export default function Codes() {
     const [uses, setUses] = useState(1);
     const [seconds, setSeconds] = useState(30 * 86400);
     const [showGift, setShowGift] = useState(true);
-    const [copied, setCopied] = useState(false);
+    const { copied, copy } = useCopy();
     const [made, setMade] = useState<InviteCode | null>(null);
     const [busy, setBusy] = useState(false);
     const creating = useAction(reload);
     const cancelling = useAction(reload);
-    useEffect(() => {
-        if (!copied) return;
-        const timer = setTimeout(() => setCopied(false), 2000);
-        return () => clearTimeout(timer);
-    }, [copied]);
 
     if (!data)
         return (
@@ -134,13 +164,9 @@ export default function Codes() {
                         </View>
                         <View style={styles.action}>
                             <Button
-                                title={copied ? "Copied!" : "Copy the code"}
+                                title={copied ? "Copied!" : "Copy to clipboard"}
                                 kind="secondary"
-                                onPress={() => {
-                                    Clipboard.setStringAsync(made.code)
-                                        .then(() => setCopied(true))
-                                        .catch(() => {});
-                                }}
+                                onPress={() => copy(made.code)}
                             />
                         </View>
                     </View>
@@ -154,7 +180,13 @@ export default function Codes() {
                 </View>
             ) : (
                 <>
-                    <Heading>New code</Heading>
+                    <View style={styles.headingRow}>
+                        <Heading>New code</Heading>
+                        <HideGift
+                            hide={!showGift}
+                            onChange={(hide) => setShowGift(!hide)}
+                        />
+                    </View>
                     <Field
                         label="Welcome message"
                         value={message}
@@ -191,13 +223,6 @@ export default function Codes() {
                         min={60}
                         max={365 * 86400}
                     />
-                    {gift > 0 && (
-                        <Toggle
-                            label="Show the amount before it’s opened"
-                            value={showGift}
-                            onChange={setShowGift}
-                        />
-                    )}
                     <Body>
                         {total > 0
                             ? `${total.toLocaleString()} ${market.currency_name} are held from your balance now. ` +
@@ -267,21 +292,24 @@ function CodeRow({
     onShowGift: (show: boolean) => void;
 }) {
     const styles = useStyles(makeStyles);
-    const [armed, setArmed] = useState(false);
-    useEffect(() => {
-        if (!armed) return;
-        const timer = setTimeout(() => setArmed(false), 4000);
-        return () => clearTimeout(timer);
-    }, [armed]);
+    const cancel = useArmed();
+    const dismiss = useArmed();
+    const { copied, copy } = useCopy();
     const [open, setOpen] = useState(false);
     const active = code.status === "active";
     return (
         <View style={styles.row}>
             <View style={styles.rowTop}>
-                <Text style={styles.code} selectable>
-                    {code.code}
+                <Tappable
+                    onPress={() => copy(code.code)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Copy ${code.code}`}
+                >
+                    <Text style={styles.code}>{code.code}</Text>
+                </Tappable>
+                <Text style={styles.muted}>
+                    {copied ? "Copied!" : STATUS[code.status]}
                 </Text>
-                <Text style={styles.muted}>{STATUS[code.status]}</Text>
             </View>
             <Text style={styles.muted}>
                 {code.uses - code.uses_left} of {code.uses} used
@@ -311,7 +339,7 @@ function CodeRow({
                             />
                         </View>
                         <View style={styles.action}>
-                            {armed ? (
+                            {cancel.armed ? (
                                 <Button
                                     title="Tap again"
                                     kind="bad"
@@ -321,18 +349,26 @@ function CodeRow({
                                 <Button
                                     title="Cancel"
                                     kind="secondary"
-                                    onPress={() => setArmed(true)}
+                                    onPress={cancel.arm}
                                 />
                             )}
                         </View>
                     </>
                 ) : (
                     <View style={styles.action}>
-                        <Button
-                            title="Dismiss"
-                            kind="secondary"
-                            onPress={onDismiss}
-                        />
+                        {dismiss.armed ? (
+                            <Button
+                                title="Tap again"
+                                kind="bad"
+                                onPress={onDismiss}
+                            />
+                        ) : (
+                            <Button
+                                title="Dismiss"
+                                kind="secondary"
+                                onPress={dismiss.arm}
+                            />
+                        )}
                     </View>
                 )}
             </View>
@@ -401,15 +437,12 @@ function CodeDetails({
                                 for it
                             </Text>
                         )}
-                        {code.gift > 0 && (
-                            <View style={styles.smallToggle}>
-                                <Toggle
-                                    label="Amount shown before it’s opened"
-                                    value={code.show_gift}
-                                    onChange={onShowGift}
-                                />
-                            </View>
-                        )}
+                        <View style={styles.smallToggle}>
+                            <HideGift
+                                hide={!code.show_gift}
+                                onChange={(hide) => onShowGift(!hide)}
+                            />
+                        </View>
 
                         <Text style={styles.label}>Used</Text>
                         <Text style={styles.value}>
@@ -442,6 +475,66 @@ function CodeDetails({
                 )}
             </Pressable>
         </Modal>
+    );
+}
+
+/** A small "Hide gift value" switch, with a ? that explains it. */
+function HideGift({
+    hide,
+    onChange,
+}: {
+    hide: boolean;
+    onChange: (hide: boolean) => void;
+}) {
+    const styles = useStyles(makeStyles);
+    const t = useTheme();
+    const [help, setHelp] = useState(false);
+    return (
+        <View style={styles.hideGift}>
+            <Text style={styles.hideLabel}>Hide gift value</Text>
+            <Switch
+                value={hide}
+                onValueChange={onChange}
+                trackColor={{ true: t.colors.primary, false: t.colors.border }}
+                thumbColor={hide ? t.colors.onPrimary : t.colors.muted}
+            />
+            <Tappable
+                onPress={() => setHelp(true)}
+                style={styles.help}
+                accessibilityRole="button"
+                accessibilityLabel="What does this mean?"
+            >
+                <Text style={styles.helpText}>?</Text>
+            </Tappable>
+            <Modal
+                visible={help}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setHelp(false)}
+            >
+                <Pressable style={styles.dim} onPress={() => setHelp(false)}>
+                    <View style={[styles.popup, styles.helpPopup]}>
+                        <Text style={styles.popupTitle}>Hide gift value</Text>
+                        <Text style={styles.value}>
+                            When it’s on, whoever uses the code sees “+???”
+                            instead of the amount, and finds out how much they
+                            got only when they open it. A little surprise.
+                        </Text>
+                        <Text style={styles.value}>
+                            Your message is always a surprise: it shows only
+                            once the code is opened.
+                        </Text>
+                        <View style={styles.close}>
+                            <Button
+                                title="Got it"
+                                kind="secondary"
+                                onPress={() => setHelp(false)}
+                            />
+                        </View>
+                    </View>
+                </Pressable>
+            </Modal>
+        </View>
     );
 }
 
@@ -532,7 +625,39 @@ const makeStyles = (t: Theme) =>
         },
         quote: { fontStyle: "italic" },
         close: { marginTop: 18 },
-        smallToggle: { marginTop: 6 },
+        smallToggle: { marginTop: 10 },
+        headingRow: {
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+        },
+        hideGift: { flexDirection: "row", alignItems: "center", gap: 2 },
+        hideLabel: {
+            fontFamily: t.fonts.regular,
+            fontSize: 13,
+            color: t.colors.muted,
+        },
+        help: {
+            width: 22,
+            height: 22,
+            borderRadius: 11,
+            borderWidth: 1.5,
+            borderColor: t.colors.muted,
+            alignItems: "center",
+            justifyContent: "center",
+        },
+        helpText: {
+            fontFamily: t.fonts.bold,
+            fontSize: 13,
+            color: t.colors.muted,
+        },
+        helpPopup: { gap: 10 },
+        popupTitle: {
+            fontFamily: t.fonts.bold,
+            fontSize: 20,
+            color: t.colors.text,
+            marginBottom: 8,
+        },
         actions: { flexDirection: "row", gap: 8 },
         action: { flex: 1 },
     });
