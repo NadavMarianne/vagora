@@ -40,8 +40,14 @@ class CodeCreate(BaseModel):
     # Coins for each person who uses it. 0 means no gift, just the message.
     gift: Annotated[int, Field(ge=0, le=1_000_000_000)] = 0
     uses: Annotated[int, Field(ge=1, le=100)] = 1
-    # From 10 minutes to a year. 30 days if not given.
-    expires_in_seconds: Annotated[int, Field(ge=600, le=365 * 86400)] = 30 * 86400
+    # From a minute to a year. 30 days if not given.
+    expires_in_seconds: Annotated[int, Field(ge=60, le=365 * 86400)] = 30 * 86400
+    # Whether the gift's amount shows before it's opened.
+    show_gift: bool = True
+
+
+class CodeChange(BaseModel):
+    show_gift: bool
 
 
 class CodeView(BaseModel):
@@ -54,6 +60,7 @@ class CodeView(BaseModel):
     uses: int
     uses_left: int
     status: str
+    show_gift: bool
     created_at: datetime
     expires_at: datetime
 
@@ -65,8 +72,9 @@ class CodePreview(BaseModel):
     market_name: str
     currency_name: str
     from_name: str
-    message: str
-    gift: int
+    # The gift for each person. None when its creator hides it until it's opened.
+    gift: int | None
+    has_gift: bool
     already_member: bool
 
 
@@ -103,6 +111,7 @@ def code_view(code: InviteCode) -> CodeView:
         uses=code.uses,
         uses_left=code.uses_left,
         status=code.status,
+        show_gift=code.show_gift,
         created_at=code.created_at,
         expires_at=code.expires_at,
     )
@@ -113,6 +122,7 @@ def end(db: Session, code: InviteCode, new_status: CodeStatus) -> None:
     unused = code.gift * code.uses_left
     code.status = new_status
     code.uses_left = 0
+    code.dismissed = new_status == CodeStatus.CANCELLED
     if unused > 0:
         note = f"Back from code {show(code.code)}"
         ledger.record(db, code.creator, unused, EntryKind.CODE_RETURNED, note)
@@ -146,6 +156,7 @@ def create_code(market_id: int, new: CodeCreate, user: CurrentUser, db: DbSessio
         gift=new.gift,
         uses=new.uses,
         uses_left=new.uses,
+        show_gift=new.show_gift,
         expires_at=now() + timedelta(seconds=new.expires_in_seconds),
     )
     db.add(code)
@@ -168,14 +179,14 @@ def create_code(market_id: int, new: CodeCreate, user: CurrentUser, db: DbSessio
 
 @router.get("/markets/{market_id}/codes")
 def my_codes(market_id: int, user: CurrentUser, db: DbSession) -> list[CodeView]:
-    """The codes you created in this market, newest first. Cancelled ones are left out: the
-    coins that came back are in your history."""
+    """The codes you created in this market, newest first. Cancelled and dismissed ones are left
+    out: the coins that came back are in your history."""
     membership = get_membership(db, user, market_id)
     codes = db.scalars(
         select(InviteCode)
         .where(
             InviteCode.creator_membership_id == membership.id,
-            InviteCode.status != CodeStatus.CANCELLED,
+            InviteCode.dismissed.is_(False),
         )
         .order_by(InviteCode.created_at.desc(), InviteCode.id.desc())
         .limit(50)
@@ -186,7 +197,15 @@ def my_codes(market_id: int, user: CurrentUser, db: DbSession) -> list[CodeView]
 @router.post("/markets/{market_id}/codes/{code_id}/cancel")
 def cancel_code(market_id: int, code_id: int, user: CurrentUser, db: DbSession) -> CodeView:
     """Ends one of your codes. Its unused gifts come back to you."""
-    membership = get_membership(db, user, market_id)
+    code = my_code(db, get_membership(db, user, market_id), code_id)
+    if code.status == CodeStatus.ACTIVE:
+        end(db, code, CodeStatus.CANCELLED)
+        db.commit()
+        signals.notify(db, [user.firebase_uid], f"market:{market_id}")
+    return code_view(code)
+
+
+def my_code(db: Session, membership: Membership, code_id: int) -> InviteCode:
     code = db.scalar(
         select(InviteCode)
         .where(InviteCode.id == code_id, InviteCode.creator_membership_id == membership.id)
@@ -194,10 +213,30 @@ def cancel_code(market_id: int, code_id: int, user: CurrentUser, db: DbSession) 
     )
     if code is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Code not found.")
+    return code
+
+
+@router.patch("/markets/{market_id}/codes/{code_id}")
+def change_code(
+    market_id: int, code_id: int, change: CodeChange, user: CurrentUser, db: DbSession
+) -> CodeView:
+    """Changes whether one of your codes shows its gift's amount before it's opened."""
+    code = my_code(db, get_membership(db, user, market_id), code_id)
+    code.show_gift = change.show_gift
+    db.commit()
+    return code_view(code)
+
+
+@router.post("/markets/{market_id}/codes/{code_id}/dismiss")
+def dismiss_code(market_id: int, code_id: int, user: CurrentUser, db: DbSession) -> CodeView:
+    """Removes one of your codes that ended (used up or expired) from your list."""
+    code = my_code(db, get_membership(db, user, market_id), code_id)
     if code.status == CodeStatus.ACTIVE:
-        end(db, code, CodeStatus.CANCELLED)
-        db.commit()
-        signals.notify(db, [user.firebase_uid], f"market:{market_id}")
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This code still works. Cancel it to remove it."
+        )
+    code.dismissed = True
+    db.commit()
     return code_view(code)
 
 
@@ -251,8 +290,8 @@ def preview_code(typed: str, user: CurrentUser, db: DbSession) -> CodePreview:
         market_name=code.market.name,
         currency_name=code.market.currency_name,
         from_name=code.creator.user.display_name,
-        message=code.message,
-        gift=code.gift,
+        gift=code.gift if code.show_gift else None,
+        has_gift=code.gift > 0,
         already_member=active_member(db, code.market, user.id) is not None,
     )
 

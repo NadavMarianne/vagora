@@ -1,8 +1,10 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import update
 
+from app.main import app
 from app.models import InviteCode
 
 NEW_MARKET = {
@@ -68,7 +70,8 @@ def test_someone_new_joins_and_gets_the_gift(home, member):
 
     assert preview["market_name"] == "Home"
     assert preview["from_name"] == "Dana_K"
-    assert preview["message"] == "Happy birthday!"
+    # The message is a surprise for after it's opened.
+    assert "message" not in preview
     assert preview["gift"] == 30 and preview["already_member"] is False
     assert used.status_code == 200
     assert used.json()["joined"] is True and used.json()["market_id"] == market_id
@@ -149,9 +152,52 @@ def test_an_expired_code_returns_its_gifts(db, home, member):
 
 @pytest.mark.parametrize(
     "bad",
-    [{"gift": -1}, {"uses": 0}, {"uses": 101}, {"message": "x" * 501}, {"expires_in_seconds": 60}],
+    [{"gift": -1}, {"uses": 0}, {"uses": 101}, {"message": "x" * 501}, {"expires_in_seconds": 59}],
 )
 def test_bad_codes_are_refused(home, bad):
     dana, market_id = home
 
     assert make_code(dana, market_id, **bad).status_code == 422
+
+
+def test_a_hidden_gift_shows_only_once_opened(home, member):
+    dana, market_id = home
+    made = make_code(dana, market_id, gift=40, show_gift=False).json()
+    noa = member("noa_r")
+
+    preview = noa.get(f"/codes/{made['code']}").json()
+
+    assert preview["gift"] is None and preview["has_gift"] is True
+    assert noa.post(f"/codes/{made['code']}/use").json()["gift"] == 40
+
+
+def test_showing_the_gift_can_change(home, member):
+    dana, market_id = home
+    made = make_code(dana, market_id, gift=40, show_gift=False).json()
+
+    changed = dana.patch(f"/markets/{market_id}/codes/{made['id']}", json={"show_gift": True})
+
+    assert changed.json()["show_gift"] is True
+    assert member("noa_r").get(f"/codes/{made['code']}").json()["gift"] == 40
+
+
+def test_ended_codes_can_be_dismissed(home, member):
+    dana, market_id = home
+    used_up = make_code(dana, market_id, gift=0).json()
+    active = make_code(dana, market_id, gift=0).json()
+    member("noa_r").post(f"/codes/{used_up['code']}/use")
+
+    assert dana.post(f"/markets/{market_id}/codes/{active['id']}/dismiss").status_code == 409
+    assert dana.post(f"/markets/{market_id}/codes/{used_up['id']}/dismiss").status_code == 200
+    assert [c["id"] for c in dana.get(f"/markets/{market_id}/codes").json()] == [active["id"]]
+
+
+def test_the_link_page_and_app_links():
+    client = TestClient(app)
+    page = client.get("/join/k7q4-m2xp")
+    links = client.get("/.well-known/assetlinks.json").json()
+
+    assert page.status_code == 200
+    assert "K7Q4-M2XP" in page.text
+    assert "intent://join/K7Q4M2XP#Intent;scheme=vagora;package=com.vagora.app" in page.text
+    assert links[0]["target"]["package_name"] == "com.vagora.app"

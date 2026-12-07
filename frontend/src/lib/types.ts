@@ -401,6 +401,8 @@ export type InviteCode = {
   uses: number;
   uses_left: number;
   status: "active" | "used_up" | "cancelled" | "expired";
+  /** Whether the gift's amount shows before it's opened. */
+  show_gift: boolean;
   created_at: string;
   expires_at: string;
 };
@@ -411,8 +413,9 @@ export type CodePreview = {
   market_name: string;
   currency_name: string;
   from_name: string;
-  message: string;
-  gift: number;
+  /** null when the creator hides it until it's opened. */
+  gift: number | null;
+  has_gift: boolean;
   already_member: boolean;
 };
 

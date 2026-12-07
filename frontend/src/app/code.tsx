@@ -97,9 +97,12 @@ export default function EnterCode() {
                         {preview.market_name}
                     </Text>
                     <Body>From {preview.from_name}</Body>
-                    {preview.gift > 0 && (
+                    {preview.has_gift && (
                         <Text style={styles.gift}>
-                            +{preview.gift.toLocaleString()}{" "}
+                            +
+                            {preview.gift === null
+                                ? "???"
+                                : preview.gift.toLocaleString()}{" "}
                             {preview.currency_name}
                         </Text>
                     )}

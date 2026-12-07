@@ -1,9 +1,11 @@
 // Codes & links (decision 0032): create a code with a message and a gift, share it, and see or
 // cancel the codes you made. The gifts are held from your balance when the code is created.
+import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Modal, Pressable, Share, StyleSheet, Text, View } from "react-native";
 
+import { Toggle } from "@/components/controls";
 import { DurationPicker } from "@/components/duration-picker";
 import {
     Body,
@@ -14,6 +16,7 @@ import {
     Loading,
     Screen,
 } from "@/components/ui";
+import { API_URL } from "@/config";
 import { api } from "@/lib/api";
 import { useStyles } from "@/lib/theme";
 import type { Theme } from "@/lib/themes";
@@ -30,13 +33,15 @@ const STATUS: Record<InviteCode["status"], string> = {
     expired: "Expired",
 };
 
-/** What gets sent when sharing a code. */
-function shareText(code: InviteCode, market: Market): string {
-    const gift =
-        code.gift > 0
-            ? ` and get ${code.gift.toLocaleString()} ${market.currency_name}`
-            : "";
-    return `Join ${market.name} on vagora${gift}! Open the app, tap "Have a code?" and enter ${code.code}`;
+/** The code's link: it opens the app on the code, or a page to get the app. */
+function codeLink(code: InviteCode): string {
+    return `${API_URL}/join/${code.code.replace("-", "")}`;
+}
+
+function share(code: InviteCode, market: Market) {
+    Share.share({
+        message: `A code for the ${market.name} market on vagora: ${codeLink(code)}`,
+    }).catch(() => {});
 }
 
 export default function Codes() {
@@ -55,10 +60,17 @@ export default function Codes() {
     const [gift, setGift] = useState(0);
     const [uses, setUses] = useState(1);
     const [seconds, setSeconds] = useState(30 * 86400);
+    const [showGift, setShowGift] = useState(true);
+    const [copied, setCopied] = useState(false);
     const [made, setMade] = useState<InviteCode | null>(null);
     const [busy, setBusy] = useState(false);
     const creating = useAction(reload);
     const cancelling = useAction(reload);
+    useEffect(() => {
+        if (!copied) return;
+        const timer = setTimeout(() => setCopied(false), 2000);
+        return () => clearTimeout(timer);
+    }, [copied]);
 
     if (!data)
         return (
@@ -82,6 +94,7 @@ export default function Codes() {
                     gift,
                     uses,
                     expires_in_seconds: seconds,
+                    show_gift: showGift,
                 },
             });
             setMade(code);
@@ -95,6 +108,7 @@ export default function Codes() {
         setGift(0);
         setUses(1);
         setSeconds(30 * 86400);
+        setShowGift(true);
     };
 
     return (
@@ -111,15 +125,24 @@ export default function Codes() {
                     <Text style={styles.bigCode} selectable>
                         {made.code}
                     </Text>
-                    <View style={styles.wide}>
-                        <Button
-                            title="Share it"
-                            onPress={() => {
-                                Share.share({
-                                    message: shareText(made, market),
-                                }).catch(() => {});
-                            }}
-                        />
+                    <View style={[styles.wide, styles.actions]}>
+                        <View style={styles.action}>
+                            <Button
+                                title="Share the link"
+                                onPress={() => share(made, market)}
+                            />
+                        </View>
+                        <View style={styles.action}>
+                            <Button
+                                title={copied ? "Copied!" : "Copy the code"}
+                                kind="secondary"
+                                onPress={() => {
+                                    Clipboard.setStringAsync(made.code)
+                                        .then(() => setCopied(true))
+                                        .catch(() => {});
+                                }}
+                            />
+                        </View>
                     </View>
                     <View style={styles.wide}>
                         <Button
@@ -165,9 +188,16 @@ export default function Codes() {
                         label="It expires in"
                         seconds={seconds}
                         onChange={setSeconds}
-                        min={600}
+                        min={60}
                         max={365 * 86400}
                     />
+                    {gift > 0 && (
+                        <Toggle
+                            label="Show the amount before it’s opened"
+                            value={showGift}
+                            onChange={setShowGift}
+                        />
+                    )}
                     <Body>
                         {total > 0
                             ? `${total.toLocaleString()} ${market.currency_name} are held from your balance now. ` +
@@ -191,15 +221,26 @@ export default function Codes() {
                     key={code.id}
                     code={code}
                     currency={market.currency_name}
-                    onShare={() => {
-                        Share.share({ message: shareText(code, market) }).catch(
-                            () => {},
-                        );
-                    }}
+                    onShare={() => share(code, market)}
                     onCancel={() =>
                         cancelling.run(() =>
                             api(`/markets/${id}/codes/${code.id}/cancel`, {
                                 method: "POST",
+                            }),
+                        )
+                    }
+                    onDismiss={() =>
+                        cancelling.run(() =>
+                            api(`/markets/${id}/codes/${code.id}/dismiss`, {
+                                method: "POST",
+                            }),
+                        )
+                    }
+                    onShowGift={(show_gift) =>
+                        cancelling.run(() =>
+                            api(`/markets/${id}/codes/${code.id}`, {
+                                method: "PATCH",
+                                body: { show_gift },
                             }),
                         )
                     }
@@ -215,11 +256,15 @@ function CodeRow({
     currency,
     onShare,
     onCancel,
+    onDismiss,
+    onShowGift,
 }: {
     code: InviteCode;
     currency: string;
     onShare: () => void;
     onCancel: () => void;
+    onDismiss: () => void;
+    onShowGift: (show: boolean) => void;
 }) {
     const styles = useStyles(makeStyles);
     const [armed, setArmed] = useState(false);
@@ -246,6 +291,7 @@ function CodeRow({
                 code={open ? code : null}
                 currency={currency}
                 onClose={() => setOpen(false)}
+                onShowGift={onShowGift}
             />
             <View style={styles.actions}>
                 <View style={styles.action}>
@@ -255,30 +301,38 @@ function CodeRow({
                         onPress={() => setOpen(true)}
                     />
                 </View>
-                {active && (
+                {active ? (
+                    <>
+                        <View style={styles.action}>
+                            <Button
+                                title="Share"
+                                kind="secondary"
+                                onPress={onShare}
+                            />
+                        </View>
+                        <View style={styles.action}>
+                            {armed ? (
+                                <Button
+                                    title="Tap again"
+                                    kind="bad"
+                                    onPress={onCancel}
+                                />
+                            ) : (
+                                <Button
+                                    title="Cancel"
+                                    kind="secondary"
+                                    onPress={() => setArmed(true)}
+                                />
+                            )}
+                        </View>
+                    </>
+                ) : (
                     <View style={styles.action}>
                         <Button
-                            title="Share"
+                            title="Dismiss"
                             kind="secondary"
-                            onPress={onShare}
+                            onPress={onDismiss}
                         />
-                    </View>
-                )}
-                {active && (
-                    <View style={styles.action}>
-                        {armed ? (
-                            <Button
-                                title="Tap again"
-                                kind="bad"
-                                onPress={onCancel}
-                            />
-                        ) : (
-                            <Button
-                                title="Cancel"
-                                kind="secondary"
-                                onPress={() => setArmed(true)}
-                            />
-                        )}
                     </View>
                 )}
             </View>
@@ -299,10 +353,12 @@ function CodeDetails({
     code,
     currency,
     onClose,
+    onShowGift,
 }: {
     code: InviteCode | null;
     currency: string;
     onClose: () => void;
+    onShowGift: (show: boolean) => void;
 }) {
     const styles = useStyles(makeStyles);
     const coins = (n: number) => `${n.toLocaleString()} ${currency}`;
@@ -344,6 +400,15 @@ function CodeDetails({
                                 {coins(code.gift * code.uses_left)} still held
                                 for it
                             </Text>
+                        )}
+                        {code.gift > 0 && (
+                            <View style={styles.smallToggle}>
+                                <Toggle
+                                    label="Amount shown before it’s opened"
+                                    value={code.show_gift}
+                                    onChange={onShowGift}
+                                />
+                            </View>
                         )}
 
                         <Text style={styles.label}>Used</Text>
@@ -467,6 +532,7 @@ const makeStyles = (t: Theme) =>
         },
         quote: { fontStyle: "italic" },
         close: { marginTop: 18 },
+        smallToggle: { marginTop: 6 },
         actions: { flexDirection: "row", gap: 8 },
         action: { flex: 1 },
     });

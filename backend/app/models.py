@@ -191,6 +191,10 @@ class InviteCode(Base):
     uses: Mapped[int] = mapped_column()
     uses_left: Mapped[int] = mapped_column()
     status: Mapped[str] = mapped_column(String(20), server_default=CodeStatus.ACTIVE)
+    # Whether the gift's amount shows before it's opened. Hidden, it's a surprise ("+???").
+    show_gift: Mapped[bool] = mapped_column(server_default="true")
+    # Removed from its creator's list: cancelled, or dismissed after it ended.
+    dismissed: Mapped[bool] = mapped_column(server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
