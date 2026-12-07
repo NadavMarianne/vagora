@@ -212,6 +212,11 @@ function MenuPanel({ markets: known, onClose }: { markets: Market[]; onClose: ()
                   onPress={() => go(`/markets/${marketId}/invite`)}
                 />
                 <Item
+                  title="Invite codes"
+                  selected={on("codes")}
+                  onPress={() => go(`/markets/${marketId}/codes`)}
+                />
+                <Item
                   title="Market settings"
                   selected={on("settings")}
                   onPress={() => go(`/markets/${marketId}/settings`)}

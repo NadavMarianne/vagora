@@ -190,7 +190,9 @@ export default function Home() {
       <Heading>Your markets</Heading>
       <ErrorText>{error}</ErrorText>
       {!data && !error && <Loading />}
-      {data?.markets.length === 0 && <Body>You’re not in any market yet. Create one!</Body>}
+      {data?.markets.length === 0 && (
+        <Body>You’re not in any market yet. Create one, or enter a code someone gave you.</Body>
+      )}
       {data?.markets.map((market) => {
         const count = toDeliver.filter((o) => o.market_id === market.id).length;
         return (
@@ -215,11 +217,18 @@ export default function Home() {
           </Tappable>
         );
       })}
-      <Button
-        title="Create a market"
-        kind="secondary"
-        onPress={() => router.push("/markets/new")}
-      />
+      <View style={styles.answers}>
+        <View style={styles.answer}>
+          <Button
+            title="Create a market"
+            kind="secondary"
+            onPress={() => router.push("/markets/new")}
+          />
+        </View>
+        <View style={styles.answer}>
+          <Button title="Have a code?" kind="secondary" onPress={() => router.push("/code")} />
+        </View>
+      </View>
 
       {recent.length > 0 && (
         <>
