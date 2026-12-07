@@ -124,6 +124,8 @@ def test_cancelling_returns_what_wasnt_used(home, member):
     assert balance(dana, market_id) == 90
     assert history(dana, market_id)[0] == (20, "code_returned", f"Back from code {made['code']}")
     assert member("bo_x").post(f"/codes/{made['code']}/use").status_code == 410
+    # Gone from the list.
+    assert dana.get(f"/markets/{market_id}/codes").json() == []
 
 
 def test_only_the_creator_can_cancel(home, member):

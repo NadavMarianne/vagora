@@ -138,7 +138,7 @@ function Screens() {
         <Stack.Screen name="markets/[id]/index" options={{ title: "" }} />
         <Stack.Screen name="markets/[id]/settings" options={{ title: "Market settings" }} />
         <Stack.Screen name="markets/[id]/invite" options={{ title: "Invite someone" }} />
-        <Stack.Screen name="markets/[id]/codes" options={{ title: "Invite codes" }} />
+        <Stack.Screen name="markets/[id]/codes" options={{ title: "Codes & links" }} />
         <Stack.Screen name="code" options={{ title: "Enter a code" }} />
         <Stack.Screen name="markets/[id]/store/index" options={{ title: "Store" }} />
         <Stack.Screen name="markets/[id]/store/new" options={{ title: "New product" }} />

@@ -168,11 +168,15 @@ def create_code(market_id: int, new: CodeCreate, user: CurrentUser, db: DbSessio
 
 @router.get("/markets/{market_id}/codes")
 def my_codes(market_id: int, user: CurrentUser, db: DbSession) -> list[CodeView]:
-    """The codes you created in this market, newest first."""
+    """The codes you created in this market, newest first. Cancelled ones are left out: the
+    coins that came back are in your history."""
     membership = get_membership(db, user, market_id)
     codes = db.scalars(
         select(InviteCode)
-        .where(InviteCode.creator_membership_id == membership.id)
+        .where(
+            InviteCode.creator_membership_id == membership.id,
+            InviteCode.status != CodeStatus.CANCELLED,
+        )
         .order_by(InviteCode.created_at.desc(), InviteCode.id.desc())
         .limit(50)
     )
