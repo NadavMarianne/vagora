@@ -10,9 +10,9 @@ Good ideas that aren't being built yet. When one is picked up, it gets a decisio
 - Login emails (verification, password reset) sent from our own domain instead of Firebase's default address, so they don't land in spam. Needs a domain we own, set up with SPF and DKIM. Before going live.
 
 ## Markets and members
-- Invite links or codes, single-use or expiring.
 - Blocking a market or a person, so they can't send you invites.
-- Owner or admin roles, including removing members.
+- Owner or admin roles, including removing members. Co-owners, where some actions (like creating coins) need every owner's approval, as for store products (decision 0021).
+- "Inflating gifts": invite codes whose gift creates new coins, for owners only (decision 0032).
 - A market chat, with automatic messages like "Noa joined from Dana's invite". Who invited each member is already saved for this.
 
 ## Coins

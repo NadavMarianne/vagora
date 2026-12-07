@@ -137,7 +137,10 @@ def set_allowances(market: Market, wanted: list[AllowanceIn]) -> None:
 def catch_up(db: Session, market: Market) -> None:
     """Pays any allowances that came due since the market was last used, and lets the store
     catch up on proposals, offers, and orders whose time is up."""
+    from app import codes  # here, because codes uses this module
+
     paid = allowance.pay_due(db, market)
+    paid = codes.expire(db, market.id) or paid
     store_changed, orders = store.catch_up(db, market.id)
     store_changed = ownership.expire(db, market.id) or store_changed
     if paid or store_changed:
