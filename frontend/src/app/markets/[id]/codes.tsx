@@ -2,7 +2,7 @@
 // cancel the codes you made. The gifts are held from your balance when the code is created.
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Share, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, Share, StyleSheet, Text, View } from "react-native";
 
 import { DurationPicker } from "@/components/duration-picker";
 import {
@@ -230,7 +230,6 @@ function CodeRow({
     }, [armed]);
     const [open, setOpen] = useState(false);
     const active = code.status === "active";
-    const coins = (n: number) => `${n.toLocaleString()} ${currency}`;
     return (
         <View style={styles.row}>
             <View style={styles.rowTop}>
@@ -241,40 +240,19 @@ function CodeRow({
             </View>
             <Text style={styles.muted}>
                 {code.uses - code.uses_left} of {code.uses} used
+                {active ? ` · valid until ${when(code.expires_at)}` : ""}
             </Text>
-            {open && (
-                <View style={styles.details}>
-                    <Text style={styles.detail}>
-                        Gift:{" "}
-                        {code.gift > 0
-                            ? `${coins(code.gift)} for each person`
-                            : "none, just the message"}
-                    </Text>
-                    {active && code.gift > 0 && (
-                        <Text style={styles.detail}>
-                            Still held for it:{" "}
-                            {coins(code.gift * code.uses_left)}
-                        </Text>
-                    )}
-                    <Text style={styles.detail}>
-                        Message: {code.message ? `“${code.message}”` : "none"}
-                    </Text>
-                    <Text style={styles.detail}>
-                        Created {new Date(code.created_at).toLocaleString()}
-                    </Text>
-                    {active && (
-                        <Text style={styles.detail}>
-                            Expires {new Date(code.expires_at).toLocaleString()}
-                        </Text>
-                    )}
-                </View>
-            )}
+            <CodeDetails
+                code={open ? code : null}
+                currency={currency}
+                onClose={() => setOpen(false)}
+            />
             <View style={styles.actions}>
                 <View style={styles.action}>
                     <Button
-                        title={open ? "Hide details" : "Details"}
+                        title="Details"
                         kind="secondary"
-                        onPress={() => setOpen(!open)}
+                        onPress={() => setOpen(true)}
                     />
                 </View>
                 {active && (
@@ -308,6 +286,100 @@ function CodeRow({
     );
 }
 
+/** "Dec 11, 2026, 9:00 PM" in the phone's own format. */
+function when(moment: string): string {
+    return new Date(moment).toLocaleString(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+    });
+}
+
+/** A pop-up with everything about a code. Shown while `code` is set. */
+function CodeDetails({
+    code,
+    currency,
+    onClose,
+}: {
+    code: InviteCode | null;
+    currency: string;
+    onClose: () => void;
+}) {
+    const styles = useStyles(makeStyles);
+    const coins = (n: number) => `${n.toLocaleString()} ${currency}`;
+    return (
+        <Modal
+            visible={code !== null}
+            transparent
+            animationType="fade"
+            onRequestClose={onClose}
+        >
+            <Pressable style={styles.dim} onPress={onClose}>
+                {code && (
+                    <Pressable style={styles.popup} onPress={() => {}}>
+                        <Text style={styles.popupCode} selectable>
+                            {code.code}
+                        </Text>
+                        <Text style={styles.popupStatus}>
+                            {STATUS[code.status]}
+                        </Text>
+
+                        <Text style={styles.label}>Message</Text>
+                        <Text
+                            style={[
+                                styles.value,
+                                code.message !== "" && styles.quote,
+                            ]}
+                        >
+                            {code.message ? `“${code.message}”` : "No message"}
+                        </Text>
+
+                        <Text style={styles.label}>Gift</Text>
+                        <Text style={styles.value}>
+                            {code.gift > 0
+                                ? `${coins(code.gift)} for each person`
+                                : "No gift, just the message"}
+                        </Text>
+                        {code.status === "active" && code.gift > 0 && (
+                            <Text style={styles.muted}>
+                                {coins(code.gift * code.uses_left)} still held
+                                for it
+                            </Text>
+                        )}
+
+                        <Text style={styles.label}>Used</Text>
+                        <Text style={styles.value}>
+                            {code.uses - code.uses_left} of {code.uses}{" "}
+                            {code.uses === 1 ? "use" : "uses"}
+                        </Text>
+
+                        <Text style={styles.label}>
+                            {code.status === "active"
+                                ? "Valid until"
+                                : "Was valid until"}
+                        </Text>
+                        <Text style={styles.value}>
+                            {when(code.expires_at)}
+                        </Text>
+
+                        <Text style={styles.label}>Created</Text>
+                        <Text style={styles.value}>
+                            {when(code.created_at)}
+                        </Text>
+
+                        <View style={styles.close}>
+                            <Button
+                                title="Close"
+                                kind="secondary"
+                                onPress={onClose}
+                            />
+                        </View>
+                    </Pressable>
+                )}
+            </Pressable>
+        </Modal>
+    );
+}
+
 const makeStyles = (t: Theme) =>
     StyleSheet.create({
         made: {
@@ -320,12 +392,6 @@ const makeStyles = (t: Theme) =>
             backgroundColor: t.colors.surface,
         },
         wide: { alignSelf: "stretch" },
-        details: { gap: 4 },
-        detail: {
-            fontFamily: t.fonts.regular,
-            fontSize: 14,
-            color: t.colors.text,
-        },
         madeLabel: {
             fontFamily: t.fonts.bold,
             fontSize: 14,
@@ -360,6 +426,47 @@ const makeStyles = (t: Theme) =>
             fontSize: 13,
             color: t.colors.muted,
         },
+        dim: {
+            flex: 1,
+            justifyContent: "center",
+            padding: 24,
+            backgroundColor: "rgba(0,0,0,0.55)",
+        },
+        popup: {
+            gap: 4,
+            padding: 20,
+            borderRadius: t.radius.card,
+            borderWidth: t.borderWidth,
+            borderColor: t.colors.border,
+            backgroundColor: t.colors.surface,
+        },
+        popupCode: {
+            fontFamily: t.fonts.bold,
+            fontSize: 28,
+            letterSpacing: 2.5,
+            color: t.colors.text,
+            textAlign: "center",
+        },
+        popupStatus: {
+            fontFamily: t.fonts.regular,
+            fontSize: 14,
+            color: t.colors.muted,
+            textAlign: "center",
+            marginBottom: 8,
+        },
+        label: {
+            fontFamily: t.fonts.bold,
+            fontSize: 13,
+            color: t.colors.muted,
+            marginTop: 10,
+        },
+        value: {
+            fontFamily: t.fonts.regular,
+            fontSize: 16,
+            color: t.colors.text,
+        },
+        quote: { fontStyle: "italic" },
+        close: { marginTop: 18 },
         actions: { flexDirection: "row", gap: 8 },
         action: { flex: 1 },
     });
