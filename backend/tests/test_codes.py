@@ -201,7 +201,6 @@ def test_the_link_page_and_app_links():
     assert "K7Q4-M2XP" in page.text
     assert "intent://join/K7Q4M2XP#Intent;scheme=vagora;package=com.vagora.app" in page.text
     assert links[0]["target"]["package_name"] == "com.vagora.app"
-    # A preview with the app's icon in chats, and no Vercel toolbar.
+    # A preview with the app's icon in chats.
     assert 'property="og:image" content="http://testserver/icon.png"' in page.text
-    assert page.headers["x-vercel-skip-toolbar"] == "1"
     assert client.get("/icon.png").headers["content-type"] == "image/png"

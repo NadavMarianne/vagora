@@ -92,8 +92,6 @@ PAGE = """<!doctype html>
 """
 
 STATIC = Path(__file__).parent / "static"
-# Vercel shows its toolbar on preview pages unless told not to.
-NO_TOOLBAR = {"x-vercel-skip-toolbar": "1"}
 
 
 def base_url(request: Request) -> str:
@@ -137,4 +135,4 @@ def join_page(typed: str, request: Request) -> HTMLResponse:
         open_url_js=json.dumps(open_url),
         download=download,
     )
-    return HTMLResponse(page, headers=NO_TOOLBAR)
+    return HTMLResponse(page)
