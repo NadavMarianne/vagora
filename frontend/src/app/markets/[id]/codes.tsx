@@ -158,13 +158,13 @@ export default function Codes() {
                     <View style={[styles.wide, styles.actions]}>
                         <View style={styles.action}>
                             <Button
-                                title="Share the link"
+                                title="Share link"
                                 onPress={() => share(made, market)}
                             />
                         </View>
                         <View style={styles.action}>
                             <Button
-                                title={copied ? "Copied!" : "Copy to clipboard"}
+                                title={copied ? "Copied!" : "Copy"}
                                 kind="secondary"
                                 onPress={() => copy(made.code)}
                             />
