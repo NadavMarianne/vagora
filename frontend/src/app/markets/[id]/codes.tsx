@@ -248,11 +248,14 @@ export default function Codes() {
                     currency={market.currency_name}
                     onShare={() => share(code, market)}
                     onCancel={() =>
-                        cancelling.run(() =>
-                            api(`/markets/${id}/codes/${code.id}/cancel`, {
-                                method: "POST",
-                            }),
-                        )
+                        cancelling.run(async () => {
+                            await api(
+                                `/markets/${id}/codes/${code.id}/cancel`,
+                                { method: "POST" },
+                            );
+                            // Cancelling the code shown above brings the form back.
+                            if (made?.id === code.id) another();
+                        })
                     }
                     onDismiss={() =>
                         cancelling.run(() =>
