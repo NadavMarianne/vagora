@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 
+from app.config import settings
 from app.main import app
 from app.models import InviteCode
 
@@ -220,3 +221,17 @@ def test_the_link_page_and_app_links():
     # A preview with the app's icon in chats.
     assert 'property="og:image" content="http://testserver/icon.png"' in page.text
     assert client.get("/icon.png").headers["content-type"] == "image/png"
+
+
+def test_only_a_tap_downloads_the_app(monkeypatch):
+    # Opening the page tries the app by itself. If the browser won't open it without a tap, it
+    # must land back on the page, not on the download, or people with the app get asked again.
+    monkeypatch.setattr(settings, "apk_url", "https://example.com/vagora.apk")
+    page = TestClient(app).get("/join/K7Q4M2XP").text
+    script = page.split("<script>")[1]
+    button = page.split('class="button open"')[1].split(">")[0]
+
+    assert "example.com" not in script
+    assert "page%3D1" in script
+    assert "example.com%2Fvagora.apk" in button
+    assert 'href="https://example.com/vagora.apk">Get the app' in page
