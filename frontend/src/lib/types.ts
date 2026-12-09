@@ -409,7 +409,7 @@ export type InviteCode = {
 };
 
 /** How the welcome moment looks to whoever uses a code. */
-export type CodeStyle = "classic" | "celebration";
+export type CodeStyle = "classic" | "celebration" | "hearts" | "fireworks" | "stars" | "snow";
 
 /** What a code gives, before using it. */
 export type CodePreview = {

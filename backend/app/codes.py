@@ -32,7 +32,7 @@ router = APIRouter(tags=["codes"])
 
 # No look-alikes: no I, O, 0 or 1.
 # How the welcome moment looks to whoever uses the code.
-Style = Literal["classic", "celebration"]
+Style = Literal["classic", "celebration", "hearts", "fireworks", "stars", "snow"]
 
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 LENGTH = 8

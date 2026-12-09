@@ -26,6 +26,7 @@ import {
     Screen,
 } from "@/components/ui";
 import { WelcomeGift } from "@/components/welcome-gift";
+import { LOOKS, lookOf } from "@/components/welcome-looks";
 import { API_URL } from "@/config";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -247,10 +248,7 @@ export default function Codes() {
                     />
                     <Chips
                         label="How it looks when opened"
-                        options={[
-                            { value: "classic", label: "Classic" },
-                            { value: "celebration", label: "Celebration" },
-                        ]}
+                        options={LOOKS}
                         selected={[look]}
                         onChange={([value]) => setLook(value)}
                     />
@@ -489,9 +487,7 @@ function CodeDetails({
 
                         <Text style={styles.label}>Looks</Text>
                         <Text style={styles.value}>
-                            {code.style === "celebration"
-                                ? "Celebration"
-                                : "Classic"}
+                            {lookOf(code.style).label}
                         </Text>
 
                         <Text style={styles.label}>Used</Text>
