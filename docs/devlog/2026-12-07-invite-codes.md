@@ -15,4 +15,16 @@
 - **Links:** sharing sends a link, like `https://vagora-api-prod.vercel.app/join/K7Q4M2XP`. With the app installed, Android opens it straight on the code; the person still taps to use it. Without it, the link opens a small page with "Open it in the app" and "Get the app" (the APK).
   - Android only opens the app for links it trusts. The backend serves `/.well-known/assetlinks.json` with the app's signing fingerprint, read from the last APK.
 - Someone who opens a link while logged out gets to the code after they sign up.
+  - The first try didn't work: before login the app can't read the link's address. Now the link's page is open in every state and saves the code itself; the home page opens it after login.
+- **Second round (Dec 8 to 9):**
+  - "Hide gift value" switch with a "?" explanation, next to "New code";
+  - tap again to dismiss;
+  - tap a code to copy it;
+  - "Copy" and "Share link" labels;
+  - cancelling the new code brings the form back.
+- **Link page:**
+  - It shows a preview with the vagora icon in WhatsApp.
+  - On Android it opens the app by itself, or the APK download when the app isn't installed (the download needs `APK_URL` in Vercel).
+- The Vercel toolbar on test pages is a Vercel setting, turned off for previews. A response header can't hide it.
+- Tested from outside home through an Expo tunnel (`npx expo start --tunnel`). The tunnel drops sometimes and gets a new address on each restart.
 - New library: `expo-clipboard`, for the copy button. It goes into the next APK, which is planned anyway.

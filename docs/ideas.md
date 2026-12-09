@@ -13,6 +13,7 @@ Good ideas that aren't being built yet. When one is picked up, it gets a decisio
 - Blocking a market or a person, so they can't send you invites.
 - Owner or admin roles, including removing members. Co-owners, where some actions (like creating coins) need every owner's approval, as for store products (decision 0021).
 - "Inflating gifts": invite codes whose gift creates new coins, for owners only (decision 0032).
+- A limit on how fast someone can try codes, so they can't be guessed (decision 0032). Before going public.
 - A market chat, with automatic messages like "Noa joined from Dana's invite". Who invited each member is already saved for this.
 
 ## Coins
