@@ -6,7 +6,6 @@ import { STATUS_LABELS } from "@/components/offer-card";
 import { Tappable } from "@/components/tappable";
 import { Body, Button, ErrorText, Info, Loading, Screen } from "@/components/ui";
 import { api } from "@/lib/api";
-import { Tip } from "@/lib/tour";
 import type { Market, MyProposal, ProductSummary, WaitingRequest } from "@/lib/types";
 import { useLoad } from "@/lib/use-load";
 import type { Theme } from "@/lib/themes";
@@ -63,9 +62,6 @@ export default function StoreScreen() {
 
   return (
     <Screen>
-      <Tip id="store" title="The store">
-        {"Tap a product to see who sells it and buy it. With New product you can add something you’d like, and ask members to sell it."}
-      </Tip>
       <Info title="How the store works">
         Anyone can add a product and ask members to sell it. Each seller sets their own terms. To
         buy, open a product and pick a seller.

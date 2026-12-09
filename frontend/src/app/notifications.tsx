@@ -4,7 +4,6 @@ import { Tappable } from "@/components/tappable";
 import { Body, Button, Info, levelColors, Screen } from "@/components/ui";
 import { useNotifications } from "@/lib/notifications";
 import { peekPage } from "@/lib/open-page";
-import { Tip } from "@/lib/tour";
 import type { AppNotification } from "@/lib/types";
 import type { Theme } from "@/lib/themes";
 import { useStyles, useTheme } from "@/lib/theme";
@@ -28,9 +27,6 @@ export default function NotificationsScreen() {
 
   return (
     <Screen>
-      <Tip id="notifications" title="Notifications">
-        {"Everything that happened: orders, gifts, invites and more. Tap one to go there."}
-      </Tip>
       <Info>
         Everything you were notified about, newest first, even what came while the app was closed.
         Tap one to open it.

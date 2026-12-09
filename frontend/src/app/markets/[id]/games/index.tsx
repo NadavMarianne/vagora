@@ -6,7 +6,6 @@ import { StyleSheet, Text, View } from "react-native";
 import { Tappable } from "@/components/tappable";
 import { Body, Button, ErrorText, Info, Loading, Screen } from "@/components/ui";
 import { api } from "@/lib/api";
-import { Tip } from "@/lib/tour";
 import type { Market, PokerTable } from "@/lib/types";
 import { useLoad } from "@/lib/use-load";
 import type { Theme } from "@/lib/themes";
@@ -37,9 +36,6 @@ export default function GamesScreen() {
 
   return (
     <Screen>
-      <Tip id="games" title="Games">
-        {"Play with other members using the market’s coins. Open a table, or join one that’s waiting."}
-      </Tip>
       <Info title="Poker with real cards">
         Deal real cards, and let the app be the chips. Sit down with {market.currency_name} from
         your balance, bet on your phone, and get up with whatever you have left.

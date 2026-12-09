@@ -234,7 +234,7 @@ function MenuPanel({ markets: known, onClose }: { markets: Market[]; onClose: ()
             <Item
               first
               title="Take the tour"
-              onPress={() => close(tour.restart)}
+              onPress={() => close(tour.start)}
             />
             <Item
               title="Settings"

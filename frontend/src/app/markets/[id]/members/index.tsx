@@ -7,7 +7,6 @@ import { Body, Button, ErrorText, Heading, Loading, Screen } from "@/components/
 import { api } from "@/lib/api";
 import { useStyles } from "@/lib/theme";
 import type { Theme } from "@/lib/themes";
-import { Tip } from "@/lib/tour";
 import type { Member, PendingInvite } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 import { useLoad } from "@/lib/use-load";
@@ -39,9 +38,6 @@ export default function MembersScreen() {
 
   return (
     <Screen>
-      <Tip id="members" title="Members">
-        {"Everyone in this market. Tap someone to see more. Invite people by their username, or make a code in Codes & links to invite anyone."}
-      </Tip>
       <Heading>Members ({data.members.length})</Heading>
       {data.members.map((member) => (
         <Tappable

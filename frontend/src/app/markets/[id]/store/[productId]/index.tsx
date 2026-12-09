@@ -11,7 +11,6 @@ import { RequestCard } from "@/components/request-card";
 import { Body, Button, ErrorText, Info, Loading, Screen } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import { Tip } from "@/lib/tour";
 import type { Market, Member, Offer, Order, Product } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 import { useLoad } from "@/lib/use-load";
@@ -120,9 +119,6 @@ export default function ProductScreen() {
 
   return (
     <Screen>
-      <Tip id="product" title="A product">
-        {"Pick a seller and buy. The price is held from your balance until the order is done, and comes back if it’s refunded. You can also offer to sell it yourself."}
-      </Tip>
       <Stack.Screen options={{ title: product.name }} />
       {product.description !== "" && <Body>{product.description}</Body>}
       <Text style={styles.small}>

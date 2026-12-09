@@ -32,7 +32,6 @@ import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useStyles, useTheme } from "@/lib/theme";
 import type { Theme } from "@/lib/themes";
-import { Tip } from "@/lib/tour";
 import type { CodeStyle, CodeUsed, InviteCode, Market } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 import { useLoad } from "@/lib/use-load";
@@ -167,11 +166,6 @@ export default function Codes() {
 
     return (
         <Screen>
-            <Tip id="codes" title="Codes & links">
-                {
-                    "Make a code to invite someone or give a gift. Share its link: it opens the app right on the code, or the download if they don’t have it yet."
-                }
-            </Tip>
             <Body>
                 Anyone with a code can join the {market.name} market, even
                 without an account yet, and see your message. If they’re already
