@@ -6,6 +6,7 @@ import { Body, Button, ErrorText, Heading, Info, Loading, Screen } from "@/compo
 import { api } from "@/lib/api";
 import { useStyles } from "@/lib/theme";
 import type { Theme } from "@/lib/themes";
+import { Tip } from "@/lib/tour";
 import type { LedgerEntry, Market, MyProposal, Order } from "@/lib/types";
 import { useLoad } from "@/lib/use-load";
 
@@ -59,6 +60,9 @@ export default function MarketScreen() {
 
   return (
     <Screen>
+      <Tip id="market" title="A market">
+        {"This is your balance in this market. Coins come in from allowances, gifts and sales, and you spend them in the store. Store is for buying and selling, Orders has what you bought or sold, and Games is for playing with your coins."}
+      </Tip>
       <Stack.Screen options={{ title: market.name }} />
       <View style={styles.balanceBox}>
         <Text style={styles.balanceLabel}>Your balance</Text>

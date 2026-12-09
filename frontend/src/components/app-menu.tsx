@@ -19,6 +19,7 @@ import { useLive } from "@/lib/live";
 import { openPage } from "@/lib/open-page";
 import { useStyles, useTheme } from "@/lib/theme";
 import type { Theme } from "@/lib/themes";
+import { useTour } from "@/lib/tour";
 import type { Market } from "@/lib/types";
 
 const PANEL_WIDTH = 300;
@@ -101,6 +102,7 @@ function MenuPanel({ markets: known, onClose }: { markets: Market[]; onClose: ()
   }
 
   const go = (href: string) => close(() => openPage(href));
+  const tour = useTour();
   // Which of this market's pages you're on, to highlight it.
   const on = (section: string) => path.startsWith(`/markets/${marketId}/${section}`);
 
@@ -231,6 +233,10 @@ function MenuPanel({ markets: known, onClose }: { markets: Market[]; onClose: ()
           <View style={styles.bottom}>
             <Item
               first
+              title="Take the tour"
+              onPress={() => close(tour.restart)}
+            />
+            <Item
               title="Settings"
               selected={path === "/settings"}
               onPress={() => go("/settings")}

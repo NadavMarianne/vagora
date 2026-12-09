@@ -5,6 +5,7 @@ import { StyleSheet, Text } from "react-native";
 import { OrderRow, timers } from "@/components/order-row";
 import { Body, ErrorText, Info, Loading, Screen } from "@/components/ui";
 import { api } from "@/lib/api";
+import { Tip } from "@/lib/tour";
 import type { Market, Order } from "@/lib/types";
 import { useLoad, useReloadAt } from "@/lib/use-load";
 import { useStyles } from "@/lib/theme";
@@ -58,6 +59,9 @@ export default function OrdersScreen() {
 
   return (
     <Screen>
+      <Tip id="orders" title="Orders">
+        {"Everything you bought or sold here. Open an order to see what happens next, agree on a new deadline, or finish it."}
+      </Tip>
       <Info title="Your orders">
         Tap an order to see what happened and what to do next. While an order is open, its price is
         held: nobody has it until the order ends.

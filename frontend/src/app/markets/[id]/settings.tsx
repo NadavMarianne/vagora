@@ -9,6 +9,7 @@ import {
 } from "@/components/market-settings-form";
 import { Body, Button, ErrorText, Field, Loading, Screen } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { Tip } from "@/lib/tour";
 import type { Market, Member } from "@/lib/types";
 
 export default function MarketSettingsScreen() {
@@ -66,6 +67,9 @@ export default function MarketSettingsScreen() {
 
   return (
     <Screen>
+      <Tip id="market-settings" title="Market settings">
+        {"Change how this market works, like its currency and allowances: coins everyone gets on a schedule."}
+      </Tip>
       <Field label="Market name" value={name} onChangeText={setName} />
       <Field
         label="Currency name (plural, like hearts)"

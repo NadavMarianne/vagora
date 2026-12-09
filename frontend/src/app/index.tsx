@@ -22,6 +22,7 @@ import { takePendingCode } from "@/lib/pending-code";
 import { useSession } from "@/lib/session";
 import { useStyles, useTheme } from "@/lib/theme";
 import type { Theme } from "@/lib/themes";
+import { Tip } from "@/lib/tour";
 import type { LeftMarket, Market, Order, ReceivedInvite } from "@/lib/types";
 import { useLoad, useReloadAt } from "@/lib/use-load";
 
@@ -109,6 +110,9 @@ export default function Home() {
 
   return (
     <Screen>
+      <Tip id="home" title="Home">
+        {"Your markets are here. Each market has its own currency, store and members: tap one to go in, or create your own. The bell shows what’s new, and ☰ opens the menu with every page."}
+      </Tip>
       <View style={styles.hello}>
         <Text style={styles.date}>
           {now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
