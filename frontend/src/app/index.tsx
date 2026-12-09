@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { orderState } from "@/components/order-row";
@@ -18,6 +18,7 @@ import {
 import { api, ApiError } from "@/lib/api";
 import { useNotifications } from "@/lib/notifications";
 import { peekPage } from "@/lib/open-page";
+import { takePendingCode } from "@/lib/pending-code";
 import { useSession } from "@/lib/session";
 import { useStyles, useTheme } from "@/lib/theme";
 import type { Theme } from "@/lib/themes";
@@ -43,6 +44,11 @@ export default function Home() {
   const t = useTheme();
   const { session } = useSession();
   const { list: notifications, markRead } = useNotifications();
+  // A code's link that opened the app before login waits until now (lib/pending-code.ts).
+  useEffect(() => {
+    const c = takePendingCode();
+    if (c) router.push({ pathname: "/code", params: { c } });
+  }, []);
   const {
     data,
     error,
