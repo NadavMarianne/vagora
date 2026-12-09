@@ -13,7 +13,6 @@ import { warmUp } from "@/lib/api";
 import { useTooOld } from "@/lib/app-version";
 import { LiveProvider } from "@/lib/live";
 import { NotificationsProvider } from "@/lib/notifications";
-import { usePendingCode } from "@/lib/pending-code";
 import { SessionProvider, useSession } from "@/lib/session";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { FONTS } from "@/lib/themes";
@@ -94,8 +93,6 @@ function HeaderButtons() {
 function Screens() {
   const { session, refresh } = useSession();
   const t = useTheme();
-  // A code's link opened while logged out waits until the person is set up.
-  usePendingCode(session.state === "ready");
 
   if (session.state === "loading") return <Loading />;
   if (session.state === "error") {
@@ -120,6 +117,8 @@ function Screens() {
         contentStyle: { backgroundColor: t.colors.background },
       }}
     >
+      {/* A code's link: open in every state, it sends you on (app/join/[code].tsx). */}
+      <Stack.Screen name="join/[code]" options={{ title: "" }} />
       <Stack.Protected guard={is("signed-out")}>
         <Stack.Screen name="sign-in" options={{ title: "Log in" }} />
         <Stack.Screen name="sign-up" options={{ title: "Sign up" }} />
@@ -143,7 +142,6 @@ function Screens() {
         <Stack.Screen name="markets/[id]/invite" options={{ title: "Invite someone" }} />
         <Stack.Screen name="markets/[id]/codes" options={{ title: "Codes & links" }} />
         <Stack.Screen name="code" options={{ title: "Enter a code" }} />
-        <Stack.Screen name="join/[code]" options={{ title: "" }} />
         <Stack.Screen name="markets/[id]/store/index" options={{ title: "Store" }} />
         <Stack.Screen name="markets/[id]/store/new" options={{ title: "New product" }} />
         <Stack.Screen name="markets/[id]/store/[productId]/index" options={{ title: "" }} />
