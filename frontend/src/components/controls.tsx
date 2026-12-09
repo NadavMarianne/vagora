@@ -101,7 +101,8 @@ export function Chips<T extends string | number>({
   multiple = false,
 }: {
   label?: string;
-  options: { value: T; label: string }[];
+  /** A `bold` option stands out, like "Everyone" before the people. */
+  options: { value: T; label: string; bold?: boolean }[];
   selected: T[];
   onChange: (selected: T[]) => void;
   multiple?: boolean;
@@ -126,7 +127,9 @@ export function Chips<T extends string | number>({
               accessibilityRole={multiple ? "checkbox" : "radio"}
               accessibilityState={{ checked: on }}
             >
-              <Text style={[styles.chipText, on && styles.chipTextOn]}>{option.label}</Text>
+              <Text style={[styles.chipText, on && styles.chipTextOn, option.bold && styles.chipTextBold]}>
+                {option.label}
+              </Text>
             </Tappable>
           );
         })}
@@ -169,4 +172,5 @@ const makeStyles = (t: Theme) =>
     chipOn: { backgroundColor: t.colors.primary, borderColor: t.colors.primary },
     chipText: { color: t.colors.text, fontFamily: t.fonts.regular },
     chipTextOn: { color: t.colors.onPrimary, fontFamily: t.fonts.bold },
+    chipTextBold: { fontFamily: t.fonts.bold },
   });

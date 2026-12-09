@@ -63,7 +63,7 @@ class Market(Base):
 
 
 class Allowance(Base):
-    """Coins every member gets on a schedule. A market can have any number of them."""
+    """Coins members get on a schedule. A market can have any number of them."""
 
     __tablename__ = "allowances"
     __table_args__ = (CheckConstraint("amount > 0", name="allowance_amount_positive"),)
@@ -81,6 +81,11 @@ class Allowance(Base):
     counting_from: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    # Who gets it: user IDs, or None for everyone (including people who join later).
+    recipients: Mapped[list[int] | None] = mapped_column(JSONB)
+    # When it's valid: a list of ranges like {"start": "2026-12-11T09:00", "end": null}, in the
+    # market's time zone. Empty means always. See ValidityRange in app/allowance.py.
+    periods: Mapped[list[dict]] = mapped_column(JSONB, server_default="[]")
 
     market: Mapped[Market] = relationship(back_populates="allowances")
 
@@ -158,6 +163,61 @@ class Invite(Base):
     invited_by: Mapped[User] = relationship(foreign_keys=[invited_by_id])
 
 
+class CodeStatus(StrEnum):
+    ACTIVE = "active"
+    USED_UP = "used_up"
+    CANCELLED = "cancelled"
+    EXPIRED = "expired"
+
+
+class InviteCode(Base):
+    """A code anyone can use to join a market and get a gift (decision 0032)."""
+
+    __tablename__ = "invite_codes"
+    __table_args__ = (
+        CheckConstraint("gift >= 0", name="code_gift_not_negative"),
+        CheckConstraint("uses_left >= 0 AND uses_left <= uses", name="code_uses_left_in_range"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    market_id: Mapped[int] = mapped_column(ForeignKey("markets.id"), index=True)
+    # The creator's membership: the gifts are held from it, and come back to it.
+    creator_membership_id: Mapped[int] = mapped_column(ForeignKey("memberships.id"), index=True)
+    # 8 characters without look-alikes, stored without the dash, like "K7Q4M2XP".
+    code: Mapped[str] = mapped_column(String(8), unique=True)
+    message: Mapped[str] = mapped_column(String(500), server_default="")
+    # Coins for each person who uses it.
+    gift: Mapped[int] = mapped_column(BigInteger)
+    uses: Mapped[int] = mapped_column()
+    uses_left: Mapped[int] = mapped_column()
+    status: Mapped[str] = mapped_column(String(20), server_default=CodeStatus.ACTIVE)
+    # Whether the gift's amount shows before it's opened. Hidden, it's a surprise ("+???").
+    show_gift: Mapped[bool] = mapped_column(server_default="true")
+    # How the welcome moment looks, like "classic" (coins) or "celebration" (confetti, balloons).
+    style: Mapped[str] = mapped_column(String(20), server_default="classic")
+    # Removed from its creator's list: cancelled, or dismissed after it ended.
+    dismissed: Mapped[bool] = mapped_column(server_default="false")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    market: Mapped[Market] = relationship()
+    creator: Mapped[Membership] = relationship()
+
+
+class InviteCodeUse(Base):
+    """Someone using an invite code. Each person can use a code once."""
+
+    __tablename__ = "invite_code_uses"
+    __table_args__ = (UniqueConstraint("code_id", "user_id", name="one_use_per_person"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code_id: Mapped[int] = mapped_column(ForeignKey("invite_codes.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    user: Mapped[User] = relationship()
+
+
 class EntryKind(StrEnum):
     """Why coins moved."""
 
@@ -167,6 +227,13 @@ class EntryKind(StrEnum):
     SALE = "sale"  # held coins reach the seller
     REFUND = "refund"  # held coins return to the buyer
     LIMITS_EDIT = "limits_edit"  # paid to edit the limits file; the coins vanish
+    TABLE_BUY_IN = "table_buy_in"  # coins taken to a game table (sitting down or topping up)
+    TABLE_CASH_OUT = "table_cash_out"  # a stack brought back from a game table
+    SENT = "sent"  # sent to another member (issue #46)
+    RECEIVED = "received"  # sent by another member
+    CODE_HELD = "code_held"  # an invite code's gifts, held from its creator (decision 0032)
+    CODE_GIFT = "code_gift"  # a gift received by using an invite code
+    CODE_RETURNED = "code_returned"  # unused gifts back to the creator of an ended code
 
 
 class LedgerEntry(Base):
@@ -180,6 +247,9 @@ class LedgerEntry(Base):
     amount: Mapped[int] = mapped_column(BigInteger)
     kind: Mapped[str] = mapped_column(String(30))
     note: Mapped[str] = mapped_column(String(100))
+    # For coins sent between members: the other side's membership (who they went to, or came
+    # from). Empty for everything else.
+    other_membership_id: Mapped[int | None] = mapped_column(ForeignKey("memberships.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -467,3 +537,121 @@ class LimitItem(Base):
     text: Mapped[str] = mapped_column(String(100))
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PokerTable(Base):
+    """A poker table in a market's Games section (decision 0030).
+
+    The cards are real; the table holds the chips. Its settings are fixed while a hand is played.
+    """
+
+    __tablename__ = "poker_tables"
+    __table_args__ = (
+        CheckConstraint("max_players BETWEEN 2 AND 9", name="table_players_2_to_9"),
+        CheckConstraint("small_blind > 0", name="table_small_blind_positive"),
+        CheckConstraint(
+            "min_buy_in >= 2 * small_blind AND max_buy_in >= min_buy_in",
+            name="table_buy_ins_in_order",
+        ),
+        CheckConstraint("turn_seconds IS NULL OR turn_seconds > 0", name="table_turn_positive"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    market_id: Mapped[int] = mapped_column(ForeignKey("markets.id"), index=True)
+    creator_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    name: Mapped[str] = mapped_column(String(40))
+    max_players: Mapped[int] = mapped_column()
+    # The big blind is always twice this, and the smallest bet is one big blind.
+    small_blind: Mapped[int] = mapped_column(BigInteger)
+    min_buy_in: Mapped[int] = mapped_column(BigInteger)
+    max_buy_in: Mapped[int] = mapped_column(BigInteger)
+    # How long each turn may take. Empty: no timer.
+    turn_seconds: Mapped[int | None] = mapped_column()
+    # How the table looks (see Skin in tables.py).
+    skin: Mapped[str] = mapped_column(String(20), server_default="green")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Set when the table is closed. Only an empty table can be closed.
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Where the dealer button was in the last hand. The next hand moves it on.
+    button_seat: Mapped[int | None] = mapped_column()
+
+    creator: Mapped[User] = relationship()
+    seats: Mapped[list["PokerSeat"]] = relationship(
+        back_populates="table", order_by="PokerSeat.number"
+    )
+
+
+class PokerSeat(Base):
+    """A player sitting at a poker table, with their stack (the chips in front of them)."""
+
+    __tablename__ = "poker_seats"
+    __table_args__ = (
+        CheckConstraint("number BETWEEN 0 AND 8", name="seat_number_0_to_8"),
+        CheckConstraint("stack >= 0", name="seat_stack_not_negative"),
+        # One seat per person at a table, and one person per seat, while they're sitting.
+        Index(
+            "one_seat_per_player",
+            "table_id",
+            "user_id",
+            unique=True,
+            postgresql_where=text("left_at IS NULL"),
+        ),
+        Index(
+            "one_player_per_seat",
+            "table_id",
+            "number",
+            unique=True,
+            postgresql_where=text("left_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    table_id: Mapped[int] = mapped_column(ForeignKey("poker_tables.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    membership_id: Mapped[int] = mapped_column(ForeignKey("memberships.id"))
+    # Where they sit, 0 to 8 clockwise. Turns and the dealer button go around in this order.
+    number: Mapped[int] = mapped_column()
+    stack: Mapped[int] = mapped_column(BigInteger)
+    sat_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    table: Mapped[PokerTable] = relationship(back_populates="seats")
+    user: Mapped[User] = relationship()
+    membership: Mapped[Membership] = relationship()
+
+
+class PokerHand(Base):
+    """One hand at a poker table. Its state is the plain data of app/poker.py (decision 0030)."""
+
+    __tablename__ = "poker_hands"
+    __table_args__ = (
+        # One hand at a time per table.
+        Index(
+            "one_hand_at_a_time",
+            "table_id",
+            unique=True,
+            postgresql_where=text("finished_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    table_id: Mapped[int] = mapped_column(ForeignKey("poker_tables.id"), index=True)
+    # 1 for a table's first hand, then 2, 3, ...
+    number: Mapped[int] = mapped_column()
+    state: Mapped[dict] = mapped_column(JSONB)
+    # Which seat row each seat number in the hand belongs to, so a player who leaves and
+    # someone new in the same seat never get mixed up.
+    seat_ids: Mapped[dict] = mapped_column(JSONB)
+    # At the showdown: who someone said won each pot, and who agreed so far.
+    # {"by": seat, "winners": [[seats], ...], "confirmed": [seats]}
+    claim: Mapped[dict | None] = mapped_column(JSONB)
+    # Who dealt it. They tell the app when the cards of each round are out (with a turn timer).
+    dealer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    # With a turn timer: the round's cards are being dealt, so nobody bets and no time runs yet.
+    waiting_for_cards: Mapped[bool] = mapped_column(server_default=text("false"))
+    # When the current turn began, for the table's turn timer.
+    turn_started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

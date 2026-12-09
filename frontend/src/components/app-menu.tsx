@@ -19,6 +19,7 @@ import { useLive } from "@/lib/live";
 import { openPage } from "@/lib/open-page";
 import { useStyles, useTheme } from "@/lib/theme";
 import type { Theme } from "@/lib/themes";
+import { useTour } from "@/lib/tour";
 import type { Market } from "@/lib/types";
 
 const PANEL_WIDTH = 300;
@@ -101,6 +102,7 @@ function MenuPanel({ markets: known, onClose }: { markets: Market[]; onClose: ()
   }
 
   const go = (href: string) => close(() => openPage(href));
+  const tour = useTour();
   // Which of this market's pages you're on, to highlight it.
   const on = (section: string) => path.startsWith(`/markets/${marketId}/${section}`);
 
@@ -197,6 +199,11 @@ function MenuPanel({ markets: known, onClose }: { markets: Market[]; onClose: ()
                   onPress={() => go(`/markets/${marketId}/orders`)}
                 />
                 <Item
+                  title="Games"
+                  selected={on("games")}
+                  onPress={() => go(`/markets/${marketId}/games`)}
+                />
+                <Item
                   title="Members"
                   selected={on("members")}
                   onPress={() => go(`/markets/${marketId}/members`)}
@@ -205,6 +212,11 @@ function MenuPanel({ markets: known, onClose }: { markets: Market[]; onClose: ()
                   title="Invite someone"
                   selected={on("invite")}
                   onPress={() => go(`/markets/${marketId}/invite`)}
+                />
+                <Item
+                  title="Codes & links"
+                  selected={on("codes")}
+                  onPress={() => go(`/markets/${marketId}/codes`)}
                 />
                 <Item
                   title="Market settings"
@@ -221,6 +233,10 @@ function MenuPanel({ markets: known, onClose }: { markets: Market[]; onClose: ()
           <View style={styles.bottom}>
             <Item
               first
+              title="Take the tour"
+              onPress={() => close(tour.start)}
+            />
+            <Item
               title="Settings"
               selected={path === "/settings"}
               onPress={() => go("/settings")}

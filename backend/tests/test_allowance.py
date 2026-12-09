@@ -307,6 +307,18 @@ def test_no_allowance_for_time_away(db, member):
         {"schedule": {"frequency": "daily", "times": []}},
         {"schedule": {"frequency": "monthly", "times": ["09:00"], "days": [32]}},
         {"schedule": {"frequency": "weekly", "times": ["09:00"], "weekdays": ["funday"]}},
+        {"schedule": {"frequency": "yearly", "times": ["09:00"]}},
+        {"schedule": {"frequency": "yearly", "times": ["09:00"], "dates": ["02-30"]}},
+        {"schedule": {"frequency": "specific"}},
+        {"schedule": {"frequency": "hourly"}},
+        {"schedule": {"frequency": "hourly", "minutes": [60]}},
+        {"schedule": {"frequency": "specific", "moments": ["2026-02-30T09:00"]}},
+        {"schedule": {"frequency": "specific", "moments": ["2026-12-11"]}},
+        {"schedule": {"frequency": "once", "times": ["09:00"]}},
+        {"periods": [{"start": "2026-12-11T09:00", "end": "2026-12-11T08:59"}]},
+        {"periods": [{"end": "2026-13-01T00:00"}]},
+        {"periods": [{"end": "2026-12-11"}]},
+        {"recipients": []},
     ],
 )
 def test_bad_allowances_are_refused(member, bad):
@@ -328,4 +340,203 @@ def test_schedule_is_tidied(member):
         "times": ["09:00", "21:00"],
         "weekdays": ["monday", "sunday"],
         "days": [],
+        "dates": [],
+        "moments": [],
+        "minutes": [],
     }
+
+
+# --- Yearly and one-time schedules ---
+
+
+def test_yearly_on_chosen_days():
+    schedule = {"frequency": "yearly", "times": ["09:00"], "dates": ["12-11", "03-01"]}
+
+    found = payout_times(schedule, "UTC", utc(2026, 1, 1), utc(2027, 12, 31))
+
+    assert found == [
+        utc(2026, 3, 1, 9),
+        utc(2026, 12, 11, 9),
+        utc(2027, 3, 1, 9),
+        utc(2027, 12, 11, 9),
+    ]
+
+
+def test_february_29th_is_the_28th_in_other_years():
+    schedule = {"frequency": "yearly", "times": ["09:00"], "dates": ["02-29"]}
+
+    found = payout_times(schedule, "UTC", utc(2027, 1, 1), utc(2028, 12, 31))
+
+    assert found == [utc(2027, 2, 28, 9), utc(2028, 2, 29, 9)]
+
+
+def test_hourly_at_chosen_minutes():
+    schedule = {"frequency": "hourly", "minutes": [30, 0]}
+
+    found = payout_times(schedule, "UTC", utc(2026, 3, 1, 9, 10), utc(2026, 3, 1, 11))
+
+    assert found == [
+        utc(2026, 3, 1, 9, 30),
+        utc(2026, 3, 1, 10),
+        utc(2026, 3, 1, 10, 30),
+        utc(2026, 3, 1, 11),
+    ]
+
+
+def test_specific_dates_and_times():
+    moments = ["2026-12-11T20:00", "2026-12-11T09:00", "2027-01-01T00:00"]
+    schedule = {"frequency": "specific", "moments": moments}
+
+    found = payout_times(schedule, "UTC", utc(2026, 12, 11, 9), utc(2028, 1, 1))
+
+    # After 09:00 on the 11th, not including it.
+    assert found == [utc(2026, 12, 11, 20), utc(2027, 1, 1)]
+
+
+def test_specific_times_are_in_the_market_time_zone():
+    schedule = {"frequency": "specific", "moments": ["2026-01-10T01:00"]}
+
+    found = payout_times(schedule, JERUSALEM, utc(2026, 1, 1), utc(2026, 1, 31))
+
+    assert found == [utc(2026, 1, 9, 23)]
+
+
+# --- Validity ranges ---
+
+
+def test_only_within_a_range_both_ends_included():
+    schedule = {"frequency": "daily", "times": ["09:00", "21:00"]}
+    periods = [{"start": "2026-03-10T09:00", "end": "2026-03-11T09:00"}]
+
+    found = payout_times(schedule, "UTC", utc(2026, 3, 1), utc(2026, 3, 31), periods)
+
+    assert found == [utc(2026, 3, 10, 9), utc(2026, 3, 10, 21), utc(2026, 3, 11, 9)]
+
+
+def test_several_ranges():
+    schedule = {"frequency": "daily", "times": ["09:00"]}
+    periods = [
+        {"start": "2026-03-01T00:00", "end": "2026-03-02T23:59"},
+        {"start": "2026-03-20T00:00", "end": None},
+    ]
+
+    found = payout_times(schedule, "UTC", utc(2026, 3, 1), utc(2026, 3, 21, 12), periods)
+
+    assert found == [
+        utc(2026, 3, 1, 9),
+        utc(2026, 3, 2, 9),
+        utc(2026, 3, 20, 9),
+        utc(2026, 3, 21, 9),
+    ]
+
+
+def test_ranges_are_in_the_market_time_zone():
+    # 01:00 in Jerusalem on the 10th is still the 9th in UTC.
+    schedule = {"frequency": "daily", "times": ["01:00"]}
+    periods = [{"start": "2026-01-10T00:00", "end": "2026-01-10T23:59"}]
+
+    found = payout_times(schedule, JERUSALEM, utc(2026, 1, 1), utc(2026, 1, 31), periods)
+
+    assert found == [utc(2026, 1, 9, 23)]
+
+
+def moment_text(moment: datetime) -> str:
+    return moment.strftime("%Y-%m-%dT%H:%M")
+
+
+def test_an_allowance_whose_ranges_are_over_says_so_and_stays(member):
+    past = {"end": moment_text(days_ago(1))}
+    future = {"end": moment_text(days_ago(-1))}
+
+    market = create_market(
+        member(),
+        allowance("Old", periods=[past]),
+        allowance("Current", periods=[past, future]),
+        allowance("Always"),
+    ).json()
+
+    assert [a["ended"] for a in market["allowances"]] == [True, False, False]
+    assert market["allowances"][0]["periods"] == [{"start": None, "end": past["end"]}]
+
+
+def test_specific_times_that_passed_have_ended(member):
+    def specific(moment):
+        return {"frequency": "specific", "moments": [moment_text(moment)]}
+
+    market = create_market(
+        member(),
+        allowance("Done", schedule=specific(days_ago(1))),
+        allowance("Coming", schedule=specific(days_ago(-1))),
+    ).json()
+
+    assert [a["ended"] for a in market["allowances"]] == [True, False]
+
+
+def test_nothing_is_paid_after_the_range(db, member):
+    client = member()
+    two_days_ago = moment_text(days_ago(2))
+    market_id = create_market(client, allowance(periods=[{"end": two_days_ago}])).json()["id"]
+    rewind(db, 5)
+
+    # From five days ago until two days ago: at most three days of two payouts.
+    balance = client.get(f"/markets/{market_id}").json()["my_balance"]
+    assert 0 < balance <= 4 * 2 * 10
+
+
+def test_nothing_is_paid_before_the_range(db, member):
+    client = member()
+    tomorrow = moment_text(days_ago(-1))
+    market_id = create_market(client, allowance(periods=[{"start": tomorrow}])).json()["id"]
+    rewind(db, 3)
+
+    assert client.get(f"/markets/{market_id}").json()["my_balance"] == 0
+
+
+# --- Who gets it ---
+
+
+def two_members(member):
+    """Dana's market with Noa in it. Returns (dana, noa, market_id)."""
+    dana, noa = member("dana_k"), member("noa_r")
+    market_id = create_market(dana).json()["id"]
+    invite_id = dana.post(f"/markets/{market_id}/invites", json={"username": "noa_r"}).json()["id"]
+    noa.post(f"/invites/{invite_id}/accept")
+    return dana, noa, market_id
+
+
+def test_only_the_chosen_members_are_paid(db, member):
+    dana, noa, market_id = two_members(member)
+    edit(dana, market_id, allowance("For Noa", recipients=["noa_r"]))
+    rewind(db, 1)
+
+    assert dana.get(f"/markets/{market_id}").json()["my_balance"] == 0
+    assert noa.get(f"/markets/{market_id}").json()["my_balance"] == 20
+    assert dana.get(f"/markets/{market_id}").json()["allowances"][0]["recipients"] == ["noa_r"]
+
+
+def test_everyone_is_the_default(member):
+    dana, _, market_id = two_members(member)
+
+    market = edit(dana, market_id, allowance()).json()
+
+    assert market["allowances"][0]["recipients"] is None
+
+
+def test_only_people_in_the_market(member):
+    dana, _, market_id = two_members(member)
+    member("bo_x")
+
+    response = edit(dana, market_id, allowance(recipients=["bo_x"]))
+
+    assert response.status_code == 422
+
+
+def test_changing_who_gets_it_starts_fresh(db, member):
+    dana, noa, market_id = two_members(member)
+    kept = edit(dana, market_id, allowance(recipients=["dana_k"])).json()["allowances"][0]
+    rewind(db, 1)
+    # The day that came due is paid to Dana first; Noa is included only from now on.
+    edit(dana, market_id, {**allowance(recipients=["dana_k", "noa_r"]), "id": kept["id"]})
+
+    assert dana.get(f"/markets/{market_id}").json()["my_balance"] == 20
+    assert noa.get(f"/markets/{market_id}").json()["my_balance"] == 0

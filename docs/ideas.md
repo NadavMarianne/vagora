@@ -10,9 +10,10 @@ Good ideas that aren't being built yet. When one is picked up, it gets a decisio
 - Login emails (verification, password reset) sent from our own domain instead of Firebase's default address, so they don't land in spam. Needs a domain we own, set up with SPF and DKIM. Before going live.
 
 ## Markets and members
-- Invite links or codes, single-use or expiring.
 - Blocking a market or a person, so they can't send you invites.
-- Owner or admin roles, including removing members.
+- Owner or admin roles, including removing members. Co-owners, where some actions (like creating coins) need every owner's approval, as for store products (decision 0021).
+- "Inflating gifts": invite codes whose gift creates new coins, for owners only (decision 0032).
+- A limit on how fast someone can try codes, so they can't be guessed (decision 0032). Before going public.
 - A market chat, with automatic messages like "Noa joined from Dana's invite". Who invited each member is already saved for this.
 
 ## Coins
@@ -37,3 +38,7 @@ Good ideas that aren't being built yet. When one is picked up, it gets a decisio
 ## Notifications and jobs
 - Push notifications, like "your allowance arrived". This brings a scheduled job.
 - In production on paid hosting, scheduled jobs take over timed work, such as deleting old empty markets.
+
+## Games
+- Virtual cards: the app deals the cards too, each player's hand hidden on their own phone. A mode chosen when opening a table: real cards (the app is only the chips, as now) or virtual cards.
+- Table skins: decorative looks for the table (felt colors, rims, patterns) to choose from. Started 2026-11-15 with skins picked when opening a table (decision 0030). It can be changed in the table's settings. Later: more skins.

@@ -1,28 +1,38 @@
 // What the backend sends and accepts. Mirrors backend/app/markets.py and app/allowance.py.
 
 export type Weekday =
-  | "monday"
-  | "tuesday"
-  | "wednesday"
-  | "thursday"
-  | "friday"
-  | "saturday"
-  | "sunday";
+  "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
 
 export type AllowanceSchedule = {
-  frequency: "daily" | "weekly" | "monthly";
-  times: string[]; // "HH:MM"
+  frequency: "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "specific";
+  /** Hourly: minutes past each hour, 0 to 59. */
+  minutes?: number[];
+  /** Daily, weekly, monthly and yearly: times of day, "HH:MM". */
+  times: string[];
   weekdays: Weekday[];
   days: number[]; // 1 to 31
+  /** Yearly: days of the year, "MM-DD". */
+  dates?: string[];
+  /** Specific: each date and time, "YYYY-MM-DDTHH:MM". */
+  moments?: string[];
 };
 
-/** Coins every member gets on a schedule. A new one has no `id` yet. */
+/** A range of time, both ends included ("YYYY-MM-DDTHH:MM"); null means no limit. */
+export type ValidityRange = { start: string | null; end: string | null };
+
+/** Coins members get on a schedule. A new one has no `id` yet. */
 export type Allowance = {
   id?: number;
   name: string;
   amount: number;
   enabled: boolean;
   schedule: AllowanceSchedule;
+  /** Who gets it, by username; null means everyone, including people who join later. */
+  recipients?: string[] | null;
+  /** When it's valid; empty means always. In the market's time zone. */
+  periods?: ValidityRange[];
+  /** From the backend: it won't pay anymore. */
+  ended?: boolean;
 };
 
 /** The settings a market can change (everything except its name and currency name). */
@@ -44,6 +54,13 @@ export type Market = MarketSettings & {
   my_balance: number;
   /** Whether you've set your limits file here yet. New members do it first. */
   my_limits_set: boolean;
+};
+
+/** One of your sends to a member, on their page. */
+export type SentEntry = {
+  amount: number;
+  note: string;
+  created_at: string;
 };
 
 export type LedgerEntry = {
@@ -289,4 +306,131 @@ export type AppNotification = {
   level: "info" | "good" | "warning" | "critical";
   created_at: string;
   read: boolean;
+};
+
+/** A poker table in a market's Games section. Mirrors backend/app/tables.py (decision 0030). */
+export type PokerTable = {
+  id: number;
+  name: string;
+  creator_username: string;
+  max_players: number;
+  small_blind: number;
+  big_blind: number;
+  min_buy_in: number;
+  max_buy_in: number;
+  /** Seconds per turn. Empty: no timer. */
+  turn_seconds: number | null;
+  /** How the table looks (see poker-skins.tsx). Missing from older backends. */
+  skin?: string;
+  seats: PokerSeat[];
+  /** Your seat number, if you're sitting here. */
+  my_seat: number | null;
+  /** The hand being played, or else the last one. */
+  hand: PokerHand | null;
+};
+
+export type PokerSeat = {
+  /** 0 to 8, clockwise. */
+  number: number;
+  username: string;
+  display_name: string;
+  stack: number;
+};
+
+export type PokerStreet = "preflop" | "flop" | "turn" | "river" | "showdown" | "done";
+
+export type PokerPot = { amount: number; eligible: number[] };
+
+/** A hand. Mirrors backend/app/hand_state.py. */
+export type PokerHand = {
+  number: number;
+  street: PokerStreet;
+  /** The last street bet on before the showdown. */
+  reached: PokerStreet;
+  button: number;
+  small_blind_seat: number;
+  big_blind_seat: number;
+  to_act: number | null;
+  turn_ends_at: string | null;
+  current_bet: number;
+  pots: PokerPot[];
+  /** The pots the showdown has to decide. */
+  contested: PokerPot[];
+  players: {
+    seat: number;
+    stack: number;
+    street_bet: number;
+    total: number;
+    folded: boolean;
+    all_in: boolean;
+    /** Whether whoever played this seat is still sitting in it (missing from older backends). */
+    still_here?: boolean;
+  }[];
+  /** Every action. `street` is the betting round it was in (missing in the oldest hands). */
+  log: {
+    seat: number;
+    action: string;
+    amount: number;
+    street?: PokerStreet;
+    timed_out?: boolean;
+  }[];
+  /** When done: how many chips each seat got. */
+  payouts: Record<string, number>;
+  claim: { by: number; winners: number[][]; confirmed: number[] } | null;
+  /** What you may do now, on your turn. */
+  my_turn: {
+    to_call: number;
+    can_check: boolean;
+    raise_min: number | null;
+    raise_max: number | null;
+  } | null;
+  /** With a turn timer: this round's cards are being dealt, so nobody bets yet. */
+  waiting_for_cards: boolean;
+  /** The seat of whoever dealt, if they're still here. */
+  dealer_seat: number | null;
+  /** Whether you're the one who says the cards are out. */
+  i_say_cards_out: boolean;
+};
+
+/** An invite code, as its creator sees it (backend/app/codes.py, decision 0032). */
+export type InviteCode = {
+  id: number;
+  code: string; // like "K7Q4-M2XP"
+  message: string;
+  gift: number; // coins for each person who uses it
+  uses: number;
+  uses_left: number;
+  status: "active" | "used_up" | "cancelled" | "expired";
+  /** Whether the gift's amount shows before it's opened. */
+  show_gift: boolean;
+  style: CodeStyle;
+  created_at: string;
+  expires_at: string;
+};
+
+/** How the welcome moment looks to whoever uses a code. */
+export type CodeStyle = "classic" | "celebration" | "hearts" | "fireworks" | "stars" | "snow";
+
+/** What a code gives, before using it. */
+export type CodePreview = {
+  code: string;
+  market_name: string;
+  currency_name: string;
+  from_name: string;
+  /** null when the creator hides it until it's opened. */
+  gift: number | null;
+  has_gift: boolean;
+  already_member: boolean;
+};
+
+/** What using a code did. */
+export type CodeUsed = {
+  market_id: number;
+  market_name: string;
+  currency_name: string;
+  from_name: string;
+  message: string;
+  gift: number;
+  joined: boolean;
+  style: CodeStyle;
 };

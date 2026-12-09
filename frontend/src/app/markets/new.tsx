@@ -35,13 +35,13 @@ export default function NewMarket() {
     <Screen>
       <Field label="Market name" value={name} onChangeText={setName} placeholder="e.g. Home" />
       <Field
-        label="Currency name"
+        label="Currency name (plural, like hearts)"
         value={currencyName}
         onChangeText={setCurrencyName}
         placeholder="e.g. hearts"
       />
       <Body>Everything else has a sensible default. Open Settings to change it.</Body>
-      <MarketSettingsForm value={settings} onChange={setSettings} />
+      <MarketSettingsForm value={settings} onChange={setSettings} currency={currencyName} />
       <ErrorText>{error}</ErrorText>
       <Button title="Create market" onPress={create} />
     </Screen>

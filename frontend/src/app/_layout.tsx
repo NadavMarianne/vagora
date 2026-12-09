@@ -7,13 +7,16 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { MenuButton } from "@/components/app-menu";
 import { LiveBanner } from "@/components/live-banner";
 import { NotificationBell } from "@/components/notification-bell";
+import { PleaseUpdate } from "@/components/please-update";
 import { Body, Button, Loading, Screen, Title } from "@/components/ui";
 import { warmUp } from "@/lib/api";
+import { useTooOld } from "@/lib/app-version";
 import { LiveProvider } from "@/lib/live";
 import { NotificationsProvider } from "@/lib/notifications";
 import { SessionProvider, useSession } from "@/lib/session";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { FONTS } from "@/lib/themes";
+import { Tour, TourProvider } from "@/lib/tour";
 import { useUpdate } from "@/lib/updates";
 
 // Wake the backend and database right away, while Firebase checks who is logged in.
@@ -24,14 +27,19 @@ export default function RootLayout() {
   const [fontsLoaded] = useFonts(FONTS);
   // Meanwhile, and whenever the app comes back to the screen, a new version installs right away.
   const update = useUpdate();
+  // The backend said this version is too old: nothing else works until it's updated.
+  const tooOld = useTooOld();
   if (update === "updating") return <Updating />;
+  if (tooOld) return <PleaseUpdate apkUrl={tooOld.apkUrl} />;
   if (!fontsLoaded || update === "checking") return null;
   return (
     <SessionProvider>
       <ThemeProvider>
         <LiveProvider>
           <NotificationsProvider>
-            <Themed />
+            <TourProvider>
+              <Themed />
+            </TourProvider>
           </NotificationsProvider>
         </LiveProvider>
       </ThemeProvider>
@@ -69,6 +77,7 @@ function Themed() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: t.colors.background }}>
       <StatusBar style={t.dark ? "light" : "dark"} />
       <Screens />
+      <Tour />
       <LiveBanner />
     </GestureHandlerRootView>
   );
@@ -112,6 +121,8 @@ function Screens() {
         contentStyle: { backgroundColor: t.colors.background },
       }}
     >
+      {/* A code's link: open in every state, it sends you on (app/join/[code].tsx). */}
+      <Stack.Screen name="join/[code]" options={{ title: "" }} />
       <Stack.Protected guard={is("signed-out")}>
         <Stack.Screen name="sign-in" options={{ title: "Log in" }} />
         <Stack.Screen name="sign-up" options={{ title: "Sign up" }} />
@@ -133,6 +144,8 @@ function Screens() {
         <Stack.Screen name="markets/[id]/index" options={{ title: "" }} />
         <Stack.Screen name="markets/[id]/settings" options={{ title: "Market settings" }} />
         <Stack.Screen name="markets/[id]/invite" options={{ title: "Invite someone" }} />
+        <Stack.Screen name="markets/[id]/codes" options={{ title: "Codes & links" }} />
+        <Stack.Screen name="code" options={{ title: "Enter a code" }} />
         <Stack.Screen name="markets/[id]/store/index" options={{ title: "Store" }} />
         <Stack.Screen name="markets/[id]/store/new" options={{ title: "New product" }} />
         <Stack.Screen name="markets/[id]/store/[productId]/index" options={{ title: "" }} />
@@ -145,6 +158,9 @@ function Screens() {
           options={{ title: "Asked to sell" }}
         />
         <Stack.Screen name="markets/[id]/orders/index" options={{ title: "Orders" }} />
+        <Stack.Screen name="markets/[id]/games/index" options={{ title: "Games" }} />
+        <Stack.Screen name="markets/[id]/games/new" options={{ title: "Open a table" }} />
+        <Stack.Screen name="markets/[id]/games/[tableId]" options={{ title: "" }} />
         <Stack.Screen name="markets/[id]/members/[username]" options={{ title: "" }} />
         <Stack.Screen
           name="markets/[id]/limits-setup"
