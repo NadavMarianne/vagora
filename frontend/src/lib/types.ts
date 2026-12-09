@@ -391,3 +391,41 @@ export type PokerHand = {
   /** Whether you're the one who says the cards are out. */
   i_say_cards_out: boolean;
 };
+
+/** An invite code, as its creator sees it (backend/app/codes.py, decision 0032). */
+export type InviteCode = {
+  id: number;
+  code: string; // like "K7Q4-M2XP"
+  message: string;
+  gift: number; // coins for each person who uses it
+  uses: number;
+  uses_left: number;
+  status: "active" | "used_up" | "cancelled" | "expired";
+  /** Whether the gift's amount shows before it's opened. */
+  show_gift: boolean;
+  created_at: string;
+  expires_at: string;
+};
+
+/** What a code gives, before using it. */
+export type CodePreview = {
+  code: string;
+  market_name: string;
+  currency_name: string;
+  from_name: string;
+  /** null when the creator hides it until it's opened. */
+  gift: number | null;
+  has_gift: boolean;
+  already_member: boolean;
+};
+
+/** What using a code did. */
+export type CodeUsed = {
+  market_id: number;
+  market_name: string;
+  currency_name: string;
+  from_name: string;
+  message: string;
+  gift: number;
+  joined: boolean;
+};

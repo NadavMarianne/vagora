@@ -13,7 +13,7 @@ HEADER = "X-App-Version"
 MESSAGE = "This version of vagora is too old. Please update."
 
 # Always answered: the health check (it carries no app version) and GitHub's release calls.
-OPEN = ("/health", "/internal/")
+OPEN = ("/health", "/internal/", "/join/", "/.well-known/", "/icon.png", "/favicon.png")
 
 
 def version_of(header: str | None) -> int:

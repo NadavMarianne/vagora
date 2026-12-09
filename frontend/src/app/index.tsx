@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { orderState } from "@/components/order-row";
@@ -18,6 +18,7 @@ import {
 import { api, ApiError } from "@/lib/api";
 import { useNotifications } from "@/lib/notifications";
 import { peekPage } from "@/lib/open-page";
+import { takePendingCode } from "@/lib/pending-code";
 import { useSession } from "@/lib/session";
 import { useStyles, useTheme } from "@/lib/theme";
 import type { Theme } from "@/lib/themes";
@@ -43,6 +44,11 @@ export default function Home() {
   const t = useTheme();
   const { session } = useSession();
   const { list: notifications, markRead } = useNotifications();
+  // A code's link that opened the app before login waits until now (lib/pending-code.ts).
+  useEffect(() => {
+    const c = takePendingCode();
+    if (c) router.push({ pathname: "/code", params: { c } });
+  }, []);
   const {
     data,
     error,
@@ -190,7 +196,9 @@ export default function Home() {
       <Heading>Your markets</Heading>
       <ErrorText>{error}</ErrorText>
       {!data && !error && <Loading />}
-      {data?.markets.length === 0 && <Body>You’re not in any market yet. Create one!</Body>}
+      {data?.markets.length === 0 && (
+        <Body>You’re not in any market yet. Create one, or enter a code someone gave you.</Body>
+      )}
       {data?.markets.map((market) => {
         const count = toDeliver.filter((o) => o.market_id === market.id).length;
         return (
@@ -215,11 +223,18 @@ export default function Home() {
           </Tappable>
         );
       })}
-      <Button
-        title="Create a market"
-        kind="secondary"
-        onPress={() => router.push("/markets/new")}
-      />
+      <View style={styles.answers}>
+        <View style={styles.answer}>
+          <Button
+            title="Create a market"
+            kind="secondary"
+            onPress={() => router.push("/markets/new")}
+          />
+        </View>
+        <View style={styles.answer}>
+          <Button title="Have a code?" kind="secondary" onPress={() => router.push("/code")} />
+        </View>
+      </View>
 
       {recent.length > 0 && (
         <>

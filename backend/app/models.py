@@ -163,6 +163,59 @@ class Invite(Base):
     invited_by: Mapped[User] = relationship(foreign_keys=[invited_by_id])
 
 
+class CodeStatus(StrEnum):
+    ACTIVE = "active"
+    USED_UP = "used_up"
+    CANCELLED = "cancelled"
+    EXPIRED = "expired"
+
+
+class InviteCode(Base):
+    """A code anyone can use to join a market and get a gift (decision 0032)."""
+
+    __tablename__ = "invite_codes"
+    __table_args__ = (
+        CheckConstraint("gift >= 0", name="code_gift_not_negative"),
+        CheckConstraint("uses_left >= 0 AND uses_left <= uses", name="code_uses_left_in_range"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    market_id: Mapped[int] = mapped_column(ForeignKey("markets.id"), index=True)
+    # The creator's membership: the gifts are held from it, and come back to it.
+    creator_membership_id: Mapped[int] = mapped_column(ForeignKey("memberships.id"), index=True)
+    # 8 characters without look-alikes, stored without the dash, like "K7Q4M2XP".
+    code: Mapped[str] = mapped_column(String(8), unique=True)
+    message: Mapped[str] = mapped_column(String(500), server_default="")
+    # Coins for each person who uses it.
+    gift: Mapped[int] = mapped_column(BigInteger)
+    uses: Mapped[int] = mapped_column()
+    uses_left: Mapped[int] = mapped_column()
+    status: Mapped[str] = mapped_column(String(20), server_default=CodeStatus.ACTIVE)
+    # Whether the gift's amount shows before it's opened. Hidden, it's a surprise ("+???").
+    show_gift: Mapped[bool] = mapped_column(server_default="true")
+    # Removed from its creator's list: cancelled, or dismissed after it ended.
+    dismissed: Mapped[bool] = mapped_column(server_default="false")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    market: Mapped[Market] = relationship()
+    creator: Mapped[Membership] = relationship()
+
+
+class InviteCodeUse(Base):
+    """Someone using an invite code. Each person can use a code once."""
+
+    __tablename__ = "invite_code_uses"
+    __table_args__ = (UniqueConstraint("code_id", "user_id", name="one_use_per_person"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code_id: Mapped[int] = mapped_column(ForeignKey("invite_codes.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    user: Mapped[User] = relationship()
+
+
 class EntryKind(StrEnum):
     """Why coins moved."""
 
@@ -176,6 +229,9 @@ class EntryKind(StrEnum):
     TABLE_CASH_OUT = "table_cash_out"  # a stack brought back from a game table
     SENT = "sent"  # sent to another member (issue #46)
     RECEIVED = "received"  # sent by another member
+    CODE_HELD = "code_held"  # an invite code's gifts, held from its creator (decision 0032)
+    CODE_GIFT = "code_gift"  # a gift received by using an invite code
+    CODE_RETURNED = "code_returned"  # unused gifts back to the creator of an ended code
 
 
 class LedgerEntry(Base):

@@ -9,10 +9,12 @@ from starlette.concurrency import run_in_threadpool
 from app import (
     app_version,
     cleanup,
+    codes,
     db,
     hands,
     invites,
     limits,
+    links,
     markets,
     notifications,
     offers,
@@ -45,6 +47,8 @@ app.include_router(releases.router)
 app.include_router(tables.router)
 app.include_router(hands.router)
 app.include_router(transfers.router)
+app.include_router(codes.router)
+app.include_router(links.router)
 
 
 @app.middleware("http")

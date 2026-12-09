@@ -117,6 +117,8 @@ function Screens() {
         contentStyle: { backgroundColor: t.colors.background },
       }}
     >
+      {/* A code's link: open in every state, it sends you on (app/join/[code].tsx). */}
+      <Stack.Screen name="join/[code]" options={{ title: "" }} />
       <Stack.Protected guard={is("signed-out")}>
         <Stack.Screen name="sign-in" options={{ title: "Log in" }} />
         <Stack.Screen name="sign-up" options={{ title: "Sign up" }} />
@@ -138,6 +140,8 @@ function Screens() {
         <Stack.Screen name="markets/[id]/index" options={{ title: "" }} />
         <Stack.Screen name="markets/[id]/settings" options={{ title: "Market settings" }} />
         <Stack.Screen name="markets/[id]/invite" options={{ title: "Invite someone" }} />
+        <Stack.Screen name="markets/[id]/codes" options={{ title: "Codes & links" }} />
+        <Stack.Screen name="code" options={{ title: "Enter a code" }} />
         <Stack.Screen name="markets/[id]/store/index" options={{ title: "Store" }} />
         <Stack.Screen name="markets/[id]/store/new" options={{ title: "New product" }} />
         <Stack.Screen name="markets/[id]/store/[productId]/index" options={{ title: "" }} />

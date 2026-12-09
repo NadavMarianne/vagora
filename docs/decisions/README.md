@@ -35,3 +35,4 @@ Each file records one decision: what we chose, why, and what else we considered.
 | [0029](0029-release-types-and-app-versions.md) | Release types and keeping app versions working | Accepted |
 | [0030](0030-games-poker-tables.md) | Games: poker tables | Accepted |
 | [0031](0031-library-updates.md) | When libraries are updated | Accepted |
+| [0032](0032-invite-codes.md) | Invite codes and links, with a message and a gift | Accepted |
