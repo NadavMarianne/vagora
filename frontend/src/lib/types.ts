@@ -403,9 +403,13 @@ export type InviteCode = {
   status: "active" | "used_up" | "cancelled" | "expired";
   /** Whether the gift's amount shows before it's opened. */
   show_gift: boolean;
+  style: CodeStyle;
   created_at: string;
   expires_at: string;
 };
+
+/** How the welcome moment looks to whoever uses a code. */
+export type CodeStyle = "classic" | "celebration";
 
 /** What a code gives, before using it. */
 export type CodePreview = {
@@ -428,4 +432,5 @@ export type CodeUsed = {
   message: string;
   gift: number;
   joined: boolean;
+  style: CodeStyle;
 };

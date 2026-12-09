@@ -1,5 +1,6 @@
 // The moment after using an invite code: gold coins burst out, the gift counts up, and the
-// creator's message shows (decision 0032). Tap to continue.
+// creator's message shows (decision 0032). Tap to continue. A "celebration" code adds confetti
+// and balloons on a festive background.
 import { useEffect, useState } from "react";
 import {
     Animated,
@@ -11,6 +12,7 @@ import {
     View,
 } from "react-native";
 
+import { Celebration } from "@/components/celebration";
 import { GOLD } from "@/components/shine";
 import type { CodeUsed } from "@/lib/types";
 
@@ -40,6 +42,7 @@ function Moment({ used, onClose }: { used: CodeUsed; onClose: () => void }) {
     const [pop] = useState(() => new Animated.Value(0));
     const [fade] = useState(() => new Animated.Value(0));
     const [shown, setShown] = useState(0);
+    const party = used.style === "celebration";
     const [coins] = useState(() =>
         Array.from({ length: COINS }, (_, i) => ({
             angle: (i / COINS) * 2 * Math.PI + Math.random() * 0.4,
@@ -89,10 +92,11 @@ function Moment({ used, onClose }: { used: CodeUsed; onClose: () => void }) {
 
     return (
         <Pressable
-            style={styles.screen}
+            style={[styles.screen, party && styles.party]}
             onPress={onClose}
             accessibilityLabel="Continue"
         >
+            {party && <Celebration />}
             <View style={styles.middle}>
                 <Text style={styles.welcome}>
                     {used.joined
@@ -188,6 +192,7 @@ const styles = StyleSheet.create({
         backgroundColor: "rgba(3,6,25,0.92)",
         paddingHorizontal: 28,
     },
+    party: { backgroundColor: "rgba(52,10,58,0.95)" },
     middle: { alignItems: "center", justifyContent: "center", gap: 18 },
     welcome: {
         color: "#FFFFFF",

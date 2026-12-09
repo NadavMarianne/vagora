@@ -13,6 +13,7 @@ import {
     View,
 } from "react-native";
 
+import { Chips } from "@/components/controls";
 import { DurationPicker } from "@/components/duration-picker";
 import { Tappable } from "@/components/tappable";
 import {
@@ -24,11 +25,13 @@ import {
     Loading,
     Screen,
 } from "@/components/ui";
+import { WelcomeGift } from "@/components/welcome-gift";
 import { API_URL } from "@/config";
 import { api } from "@/lib/api";
+import { useSession } from "@/lib/session";
 import { useStyles, useTheme } from "@/lib/theme";
 import type { Theme } from "@/lib/themes";
-import type { InviteCode, Market } from "@/lib/types";
+import type { CodeStyle, CodeUsed, InviteCode, Market } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 import { useLoad } from "@/lib/use-load";
 
@@ -96,6 +99,9 @@ export default function Codes() {
     const [uses, setUses] = useState(1);
     const [seconds, setSeconds] = useState(30 * 86400);
     const [showGift, setShowGift] = useState(true);
+    const [look, setLook] = useState<CodeStyle>("classic");
+    const [preview, setPreview] = useState<CodeUsed | null>(null);
+    const { session } = useSession();
     const { copied, copy } = useCopy();
     const [made, setMade] = useState<InviteCode | null>(null);
     const [busy, setBusy] = useState(false);
@@ -125,6 +131,7 @@ export default function Codes() {
                     uses,
                     expires_in_seconds: seconds,
                     show_gift: showGift,
+                    style: look,
                 },
             });
             setMade(code);
@@ -139,7 +146,22 @@ export default function Codes() {
         setUses(1);
         setSeconds(30 * 86400);
         setShowGift(true);
+        setLook("classic");
     };
+
+    // What whoever uses the code will see, with the form as it is now.
+    const showPreview = () =>
+        setPreview({
+            market_id: market.id,
+            market_name: market.name,
+            currency_name: market.currency_name,
+            from_name:
+                session.state === "ready" ? session.profile.display_name : "",
+            message: message.trim(),
+            gift,
+            joined: true,
+            style: look,
+        });
 
     return (
         <Screen>
@@ -222,6 +244,24 @@ export default function Codes() {
                         onChange={setSeconds}
                         min={60}
                         max={365 * 86400}
+                    />
+                    <Chips
+                        label="How it looks when opened"
+                        options={[
+                            { value: "classic", label: "Classic" },
+                            { value: "celebration", label: "Celebration" },
+                        ]}
+                        selected={[look]}
+                        onChange={([value]) => setLook(value)}
+                    />
+                    <Button
+                        title="Preview"
+                        kind="secondary"
+                        onPress={showPreview}
+                    />
+                    <WelcomeGift
+                        used={preview}
+                        onClose={() => setPreview(null)}
                     />
                     <Body>
                         {total > 0
@@ -446,6 +486,13 @@ function CodeDetails({
                                 onChange={(hide) => onShowGift(!hide)}
                             />
                         </View>
+
+                        <Text style={styles.label}>Looks</Text>
+                        <Text style={styles.value}>
+                            {code.style === "celebration"
+                                ? "Celebration"
+                                : "Classic"}
+                        </Text>
 
                         <Text style={styles.label}>Used</Text>
                         <Text style={styles.value}>

@@ -152,7 +152,14 @@ def test_an_expired_code_returns_its_gifts(db, home, member):
 
 @pytest.mark.parametrize(
     "bad",
-    [{"gift": -1}, {"uses": 0}, {"uses": 101}, {"message": "x" * 501}, {"expires_in_seconds": 59}],
+    [
+        {"gift": -1},
+        {"uses": 0},
+        {"uses": 101},
+        {"message": "x" * 501},
+        {"expires_in_seconds": 59},
+        {"style": "disco"},
+    ],
 )
 def test_bad_codes_are_refused(home, bad):
     dana, market_id = home
@@ -169,6 +176,15 @@ def test_a_hidden_gift_shows_only_once_opened(home, member):
 
     assert preview["gift"] is None and preview["has_gift"] is True
     assert noa.post(f"/codes/{made['code']}/use").json()["gift"] == 40
+
+
+def test_a_code_keeps_its_style(home, member):
+    dana, market_id = home
+    plain = make_code(dana, market_id).json()
+    party = make_code(dana, market_id, style="celebration").json()
+
+    assert plain["style"] == "classic" and party["style"] == "celebration"
+    assert member("noa_r").post(f"/codes/{party['code']}/use").json()["style"] == "celebration"
 
 
 def test_showing_the_gift_can_change(home, member):
