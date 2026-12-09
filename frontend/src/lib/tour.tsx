@@ -1,6 +1,6 @@
 // The tour (decision 0033): the first time someone opens the app, a card asks whether they'd like
-// a tour. The tour walks through the app by itself: each step opens a screen and a card at the
-// bottom presents it, with Back, Next and End. It can be taken again from the menu. Whether the
+// a tour. The tour walks through the app by itself: each step opens a screen (a market's screens
+// in a demo market) and a card at the bottom presents it, with Back, Next and End. It can be taken again from the menu. Whether the
 // first card was answered is kept on the phone, per person.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { usePathname } from "expo-router";
@@ -9,93 +9,82 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui";
-import { api } from "@/lib/api";
+import { DEMO } from "@/lib/demo-market";
 import { openPage } from "@/lib/open-page";
 import { useSession } from "@/lib/session";
 import { useStyles } from "@/lib/theme";
 import type { Theme } from "@/lib/themes";
-import type { Market } from "@/lib/types";
 
 type Step = { path: string; title: string; text: string };
 
-/** The tour's steps. The market's screens are shown in your first market, if you have one. */
-function stepsFor(market: Market | null): Step[] {
-  const home: Step = {
+/** The tour's steps. The market's screens show the demo market (lib/demo-market.ts). */
+const STEPS: Step[] = [
+  {
     path: "/",
     title: "Home",
     text:
       "Your markets are listed here, with orders waiting for you and what happened lately. " +
       "The bell at the top shows your notifications, and ☰ opens the menu with every page.",
-  };
-  const inMarket: Step[] = market
-    ? [
-        {
-          path: `/markets/${market.id}`,
-          title: "A market",
-          text:
-            `Each market has its own currency, like ${market.currency_name} here. This is your ` +
-            "balance. Coins come in from allowances, gifts and sales, and you spend them in the " +
-            "store.",
-        },
-        {
-          path: `/markets/${market.id}/store`,
-          title: "The store",
-          text:
-            "Members sell things here for the market's currency. Tap a product to see who sells " +
-            "it and buy it. With New product you can add something you'd like, and ask members " +
-            "to sell it.",
-        },
-        {
-          path: `/markets/${market.id}/orders`,
-          title: "Orders",
-          text:
-            "Everything you bought or sold. The price is held when you buy, and goes on when the " +
-            "order is done. Open an order to see what happens next.",
-        },
-        {
-          path: `/markets/${market.id}/games`,
-          title: "Games",
-          text: "Play with other members using your coins. Open a table, or join one that's waiting.",
-        },
-        {
-          path: `/markets/${market.id}/members`,
-          title: "Members",
-          text: "Everyone in this market. Tap someone to see more, or invite people by their username.",
-        },
-        {
-          path: `/markets/${market.id}/codes`,
-          title: "Codes & links",
-          text:
-            "Make a code to invite anyone, even someone without the app, or to give a gift. " +
-            "Share its link in WhatsApp: it opens right on the code.",
-        },
-        {
-          path: `/markets/${market.id}/settings`,
-          title: "Market settings",
-          text:
-            "How this market works: its name, its currency, and allowances, which are coins " +
-            "everyone gets on a schedule.",
-        },
-      ]
-    : [];
-  return [
-    home,
-    ...inMarket,
-    {
-      path: "/notifications",
-      title: "Notifications",
-      text: "Everything that happens: orders, gifts, invites and more. Tap one to go there.",
-    },
-    {
-      path: "/",
-      title: "That's the tour!",
-      text: market
-        ? "Have fun. You can take the tour again anytime from the ☰ menu."
-        : "Create a market, or use a code someone gave you, to get started. You can take the " +
-          "tour again anytime from the ☰ menu.",
-    },
-  ];
-}
+  },
+  {
+    path: `/markets/${DEMO}`,
+    title: "A market",
+    text:
+      "This is a demo market, to show you around. Each market has its own currency, like stars " +
+      "here, and this is your balance. Coins come in from allowances, gifts and sales, and you " +
+      "spend them in the store.",
+  },
+  {
+    path: `/markets/${DEMO}/store`,
+    title: "The store",
+    text:
+      "Members sell things here for the market's currency. Tap a product to see who sells it " +
+      "and buy it. With New product you can add something you'd like, and ask members to sell it.",
+  },
+  {
+    path: `/markets/${DEMO}/orders`,
+    title: "Orders",
+    text:
+      "Everything you bought or sold. The price is held when you buy, and goes on when the " +
+      "order is done. Open an order to see what happens next.",
+  },
+  {
+    path: `/markets/${DEMO}/games`,
+    title: "Games",
+    text: "Play with other members using your coins. Open a table, or join one that's waiting.",
+  },
+  {
+    path: `/markets/${DEMO}/members`,
+    title: "Members",
+    text: "Everyone in the market. Tap someone to see more, or invite people by their username.",
+  },
+  {
+    path: `/markets/${DEMO}/codes`,
+    title: "Codes & links",
+    text:
+      "Make a code to invite anyone, even someone without the app, or to give a gift. " +
+      "Share its link in WhatsApp: it opens right on the code.",
+  },
+  {
+    path: `/markets/${DEMO}/settings`,
+    title: "Market settings",
+    text:
+      "How the market works: its name, its currency, and allowances, which are coins everyone " +
+      "gets on a schedule.",
+  },
+  {
+    path: "/notifications",
+    title: "Notifications",
+    text: "Everything that happens: orders, gifts, invites and more. Tap one to go there.",
+  },
+  {
+    path: "/",
+    title: "That's the tour!",
+    text:
+      "Now create your own market, or open one you're in. You can take the tour again anytime " +
+      "from the ☰ menu.",
+  },
+];
 
 type TourContext = {
   /** Whether the first card was answered (or still reading that). */
@@ -117,7 +106,6 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   const { session } = useSession();
   const uid = session.state === "ready" ? session.user.uid : null;
   const [asked, setAsked] = useState<{ uid: string; asked: boolean } | null>(null);
-  const [steps, setSteps] = useState<Step[]>([]);
   const [step, setStep] = useState<number | null>(null);
 
   useEffect(() => {
@@ -139,28 +127,26 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(keyOf(uid), "asked").catch(() => {});
   }, [uid]);
 
-  const go = (next: number, list = steps) => {
+  const go = (next: number) => {
     setStep(next);
-    openPage(list[next].path);
+    openPage(STEPS[next].path);
   };
 
   const value: TourContext = {
     asked: asked && asked.uid === uid ? asked.asked : null,
-    steps,
+    steps: STEPS,
     step,
     start: () => {
       markAsked();
-      api<Market[]>("/markets")
-        .catch(() => [] as Market[])
-        .then((markets) => {
-          const list = stepsFor(markets[0] ?? null);
-          setSteps(list);
-          go(0, list);
-        });
+      go(0);
     },
     skip: markAsked,
-    go: (next) => go(next),
-    end: () => setStep(null),
+    go,
+    // Back home, out of the demo market.
+    end: () => {
+      setStep(null);
+      openPage("/");
+    },
   };
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

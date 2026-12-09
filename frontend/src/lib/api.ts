@@ -1,6 +1,7 @@
 // Talking to the backend. Every request carries the Firebase login token and the app's version.
 import { API_URL, APP_VERSION } from "@/config";
 import { notTooOld, tooOld } from "@/lib/app-version";
+import { DEMO, demoAnswer } from "@/lib/demo-market";
 import { auth } from "@/lib/firebase";
 
 /** The backend said no. `status` is the HTTP code, `message` its explanation. */
@@ -23,6 +24,10 @@ function explain(detail: unknown): string {
 }
 
 export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}) {
+  // The tour's demo market never reaches the server (lib/demo-market.ts).
+  if (path === `/markets/${DEMO}` || path.startsWith(`/markets/${DEMO}/`)) {
+    return demoAnswer(path, options.method ?? "GET") as T;
+  }
   const token = await auth.currentUser?.getIdToken();
   let response: Response;
   try {
