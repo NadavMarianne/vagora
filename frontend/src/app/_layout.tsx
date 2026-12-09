@@ -16,6 +16,7 @@ import { NotificationsProvider } from "@/lib/notifications";
 import { SessionProvider, useSession } from "@/lib/session";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { FONTS } from "@/lib/themes";
+import { Tour, TourProvider } from "@/lib/tour";
 import { useUpdate } from "@/lib/updates";
 
 // Wake the backend and database right away, while Firebase checks who is logged in.
@@ -36,7 +37,9 @@ export default function RootLayout() {
       <ThemeProvider>
         <LiveProvider>
           <NotificationsProvider>
-            <Themed />
+            <TourProvider>
+              <Themed />
+            </TourProvider>
           </NotificationsProvider>
         </LiveProvider>
       </ThemeProvider>
@@ -74,6 +77,7 @@ function Themed() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: t.colors.background }}>
       <StatusBar style={t.dark ? "light" : "dark"} />
       <Screens />
+      <Tour />
       <LiveBanner />
     </GestureHandlerRootView>
   );
