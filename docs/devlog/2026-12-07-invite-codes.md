@@ -28,3 +28,4 @@
 - The Vercel toolbar on test pages is a Vercel setting, turned off for previews. A response header can't hide it.
 - Tested from outside home through an Expo tunnel (`npx expo start --tunnel`). The tunnel drops sometimes and gets a new address on each restart.
 - New library: `expo-clipboard`, for the copy button. It goes into the next APK, which is planned anyway.
+- Before release: the app version goes from 1.0.0 to 1.1.0. Over-the-air updates only reach apps with the same version, and this update needs `expo-clipboard`, which the old APK doesn't have, so it would crash there. The old APK keeps working as it is, and the new APK gets this and later updates.
