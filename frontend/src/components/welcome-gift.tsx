@@ -178,7 +178,9 @@ function Moment({ used, onClose }: { used: CodeUsed; onClose: () => void }) {
                 )}
                 <Animated.View style={[styles.card, { opacity: fade }]}>
                     {used.message !== "" && (
-                        <Text style={styles.message}>“{used.message}”</Text>
+                        <Text style={[styles.message, messageSize(used.message)]}>
+                            “{used.message}”
+                        </Text>
                     )}
                     <Text style={styles.from}>from {used.from_name}</Text>
                 </Animated.View>
@@ -186,6 +188,13 @@ function Moment({ used, onClose }: { used: CodeUsed; onClose: () => void }) {
             <Text style={styles.hint}>Tap to continue</Text>
         </Pressable>
     );
+}
+
+// The message is the main thing on the screen: big when short, smaller when long so it still fits.
+function messageSize(message: string) {
+    if (message.length <= 80) return { fontSize: 28, lineHeight: 38 };
+    if (message.length <= 200) return { fontSize: 22, lineHeight: 30 };
+    return { fontSize: 17, lineHeight: 24 };
 }
 
 const styles = StyleSheet.create({
@@ -198,9 +207,9 @@ const styles = StyleSheet.create({
     },
     middle: { alignItems: "center", justifyContent: "center", gap: 18 },
     welcome: {
-        color: "#FFFFFF",
-        fontSize: 26,
-        fontWeight: "bold",
+        color: "#FFFFFFBB",
+        fontSize: 16,
+        fontWeight: "600",
         textAlign: "center",
     },
     origin: {
@@ -244,10 +253,9 @@ const styles = StyleSheet.create({
     currency: { color: GOLD.base, fontSize: 20, fontWeight: "bold" },
     message: {
         color: "#FFFFFF",
-        fontSize: 18,
+        fontWeight: "bold",
         fontStyle: "italic",
         textAlign: "center",
-        lineHeight: 26,
     },
     from: { color: "#FFFFFFAA", fontSize: 15 },
     hint: {

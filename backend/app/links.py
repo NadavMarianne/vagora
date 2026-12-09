@@ -81,10 +81,11 @@ PAGE = """<!doctype html>
   to this link, or enter the code under "Have a code?".</p>
 </main>
 <script>
-  // Opened on an Android phone: try the app right away. Without the app, this goes to the
-  // download instead. (The ?page=1 address is where it lands when there's nothing to download.)
+  // Opened on an Android phone: try the app right away. If that doesn't work (no app, or the
+  // browser won't open apps without a tap), it lands back on this page (?page=1), never on the
+  // download: only a tap on "Get the app" downloads.
   if (/Android/i.test(navigator.userAgent) && !location.search.includes("page=1")) {{
-    location.href = {open_url_js};
+    location.href = {auto_url_js};
   }}
 </script>
 </body>
@@ -116,13 +117,18 @@ def join_page(typed: str, request: Request) -> HTMLResponse:
     """The page a code's link opens when the app doesn't open it by itself."""
     code = clean(typed)[:8]
     base = base_url(request)
-    # Opens the app on the code. Without the app, the browser goes to the download (or, with
-    # nothing to download, back to this page without trying again).
-    fallback = settings.apk_url or f"{base}/join/{code}?page=1"
-    open_url = (
-        f"intent://join/{code}#Intent;scheme=vagora;package={PACKAGE};"
-        f"S.browser_fallback_url={quote(fallback, safe='')};end"
-    )
+    # Opens the app on the code. The automatic try falls back to this page, because a browser can
+    # refuse to open an app without a tap and would then download for someone who has the app.
+    # The button is a tap, so without the app it goes to the download (if there is one).
+    page_again = f"{base}/join/{code}?page=1"
+
+    def app_url(fallback: str) -> str:
+        return (
+            f"intent://join/{code}#Intent;scheme=vagora;package={PACKAGE};"
+            f"S.browser_fallback_url={quote(fallback, safe='')};end"
+        )
+
+    open_url = app_url(settings.apk_url or page_again)
     download = (
         f'<a class="button get" href="{html.escape(settings.apk_url)}">Get the app</a>'
         if settings.apk_url
@@ -132,7 +138,7 @@ def join_page(typed: str, request: Request) -> HTMLResponse:
         base=html.escape(base),
         code=html.escape(show(code)) if len(code) == 8 else html.escape(code),
         open_url=html.escape(open_url),
-        open_url_js=json.dumps(open_url),
+        auto_url_js=json.dumps(app_url(page_again)),
         download=download,
     )
     return HTMLResponse(page)
