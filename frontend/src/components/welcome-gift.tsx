@@ -1,5 +1,6 @@
 // The moment after using an invite code: gold coins burst out, the gift counts up, and the
-// creator's message shows (decision 0032). Tap to continue.
+// creator's message shows (decision 0032). Tap to continue. The code's look (components/welcome-looks.tsx)
+// sets the background and what moves behind it.
 import { useEffect, useState } from "react";
 import {
     Animated,
@@ -12,6 +13,7 @@ import {
 } from "react-native";
 
 import { GOLD } from "@/components/shine";
+import { LookLayer, lookOf } from "@/components/welcome-looks";
 import type { CodeUsed } from "@/lib/types";
 
 const COINS = 18;
@@ -28,6 +30,8 @@ export function WelcomeGift({
             visible={used !== null}
             transparent
             animationType="fade"
+            statusBarTranslucent
+            navigationBarTranslucent
             onRequestClose={onClose}
         >
             {used && <Moment used={used} onClose={onClose} />}
@@ -89,10 +93,14 @@ function Moment({ used, onClose }: { used: CodeUsed; onClose: () => void }) {
 
     return (
         <Pressable
-            style={styles.screen}
+            style={[
+                styles.screen,
+                { experimental_backgroundImage: lookOf(used.style).background },
+            ]}
             onPress={onClose}
             accessibilityLabel="Continue"
         >
+            <LookLayer style={used.style} />
             <View style={styles.middle}>
                 <Text style={styles.welcome}>
                     {used.joined
@@ -185,7 +193,7 @@ const styles = StyleSheet.create({
         flex: 1,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: "rgba(3,6,25,0.92)",
+        backgroundColor: "#030619",
         paddingHorizontal: 28,
     },
     middle: { alignItems: "center", justifyContent: "center", gap: 18 },

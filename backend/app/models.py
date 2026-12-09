@@ -193,6 +193,8 @@ class InviteCode(Base):
     status: Mapped[str] = mapped_column(String(20), server_default=CodeStatus.ACTIVE)
     # Whether the gift's amount shows before it's opened. Hidden, it's a surprise ("+???").
     show_gift: Mapped[bool] = mapped_column(server_default="true")
+    # How the welcome moment looks, like "classic" (coins) or "celebration" (confetti, balloons).
+    style: Mapped[str] = mapped_column(String(20), server_default="classic")
     # Removed from its creator's list: cancelled, or dismissed after it ended.
     dismissed: Mapped[bool] = mapped_column(server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

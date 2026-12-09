@@ -8,7 +8,7 @@ cancelled or expires. Someone already in the market just gets the gift and the m
 
 import secrets
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field, StringConstraints
@@ -31,6 +31,9 @@ from app.users import CurrentUser, DbSession
 router = APIRouter(tags=["codes"])
 
 # No look-alikes: no I, O, 0 or 1.
+# How the welcome moment looks to whoever uses the code.
+Style = Literal["classic", "celebration", "hearts", "fireworks", "stars", "snow"]
+
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 LENGTH = 8
 
@@ -44,6 +47,7 @@ class CodeCreate(BaseModel):
     expires_in_seconds: Annotated[int, Field(ge=60, le=365 * 86400)] = 30 * 86400
     # Whether the gift's amount shows before it's opened.
     show_gift: bool = True
+    style: Style = "classic"
 
 
 class CodeChange(BaseModel):
@@ -61,6 +65,7 @@ class CodeView(BaseModel):
     uses_left: int
     status: str
     show_gift: bool
+    style: str
     created_at: datetime
     expires_at: datetime
 
@@ -87,6 +92,7 @@ class CodeUsed(BaseModel):
     gift: int
     # True if they joined the market with it, False if they were already in it.
     joined: bool
+    style: str
 
 
 def now() -> datetime:
@@ -112,6 +118,7 @@ def code_view(code: InviteCode) -> CodeView:
         uses_left=code.uses_left,
         status=code.status,
         show_gift=code.show_gift,
+        style=code.style,
         created_at=code.created_at,
         expires_at=code.expires_at,
     )
@@ -157,6 +164,7 @@ def create_code(market_id: int, new: CodeCreate, user: CurrentUser, db: DbSessio
         uses=new.uses,
         uses_left=new.uses,
         show_gift=new.show_gift,
+        style=new.style,
         expires_at=now() + timedelta(seconds=new.expires_in_seconds),
     )
     db.add(code)
@@ -357,4 +365,5 @@ def use_code(typed: str, user: CurrentUser, db: DbSession) -> CodeUsed:
         message=code.message,
         gift=code.gift,
         joined=joined,
+        style=code.style,
     )
