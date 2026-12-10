@@ -174,7 +174,6 @@ function MenuPanel({ markets: known, onClose }: { markets: Market[]; onClose: ()
               onOpen={(m) => close(() => openPage(`/markets/${m.id}`))}
               onReorder={saveOrder}
             />
-            <View style={styles.halfDivider} />
             <Tappable
               onPress={() => go("/markets/new")}
               style={styles.create}
@@ -222,6 +221,11 @@ function MenuPanel({ markets: known, onClose }: { markets: Market[]; onClose: ()
                   title="Market settings"
                   selected={on("settings")}
                   onPress={() => go(`/markets/${marketId}/settings`)}
+                />
+                <Item
+                  title="Remove coins"
+                  selected={on("remove-coins")}
+                  onPress={() => go(`/markets/${marketId}/remove-coins`)}
                 />
                 <Item title="Leave market" danger onPress={leave} />
                 {error !== "" && <Text style={styles.error}>{error}</Text>}
@@ -382,15 +386,8 @@ const makeStyles = (t: Theme) =>
     detail: { fontSize: 13, fontFamily: t.fonts.regular, color: t.colors.muted },
     danger: { color: t.colors.bad },
     // Create a market: set a little apart, and drawn as a dashed outline rather than a row.
-    halfDivider: {
-      height: 1,
-      backgroundColor: t.colors.border,
-      marginVertical: 6,
-      marginHorizontal: 8,
-      width: "45%",
-    },
     create: {
-      marginTop: 2,
+      marginTop: 10,
       paddingVertical: 10,
       paddingHorizontal: 8,
       borderRadius: t.radius.button,
