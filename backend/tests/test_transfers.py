@@ -144,3 +144,48 @@ def test_nothing_sent_yet(home):
     dana, _, market_id = home
 
     assert dana.get(f"/markets/{market_id}/sent/noa_r").json() == []
+
+
+def test_removing_coins_from_your_own_balance(home):
+    dana, noa, market_id = home
+
+    response = dana.post(
+        f"/markets/{market_id}/remove", json={"amount": 40, "note": "Allowance paid too early"}
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"my_balance": 60}
+    assert history(dana, market_id)[0] == (-40, "removed", "Removed: Allowance paid too early")
+    # Nobody else is touched, and the coins don't go anywhere.
+    assert balance(noa, market_id) == 100
+
+
+def test_removing_works_even_when_sending_is_off(member):
+    dana = member("dana_k")
+    market_id = dana.post("/markets", json={**NEW_MARKET, "transfers_enabled": False}).json()["id"]
+
+    assert dana.post(f"/markets/{market_id}/remove", json={"amount": 10}).status_code == 200
+    assert history(dana, market_id)[0] == (-10, "removed", "Removed")
+
+
+def test_not_more_coins_removed_than_you_have(home):
+    dana, _, market_id = home
+
+    response = dana.post(f"/markets/{market_id}/remove", json={"amount": 101})
+
+    assert response.status_code == 409
+    assert balance(dana, market_id) == 100
+
+
+@pytest.mark.parametrize("amount", [0, -5])
+def test_only_positive_amounts_removed(home, amount):
+    dana, _, market_id = home
+
+    assert dana.post(f"/markets/{market_id}/remove", json={"amount": amount}).status_code == 422
+
+
+def test_only_in_your_own_markets(home, member):
+    _, _, market_id = home
+    stranger = member("tal_s")
+
+    assert stranger.post(f"/markets/{market_id}/remove", json={"amount": 1}).status_code == 404
