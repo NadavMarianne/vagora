@@ -37,3 +37,4 @@ Each file records one decision: what we chose, why, and what else we considered.
 | [0031](0031-library-updates.md) | When libraries are updated | Accepted |
 | [0032](0032-invite-codes.md) | Invite codes and links, with a message and a gift | Accepted |
 | [0033](0033-tour.md) | A guided tour for new people | Accepted |
+| [0034](0034-remove-coins.md) | Removing coins from your own balance | Accepted |

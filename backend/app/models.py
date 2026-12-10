@@ -234,6 +234,7 @@ class EntryKind(StrEnum):
     CODE_HELD = "code_held"  # an invite code's gifts, held from its creator (decision 0032)
     CODE_GIFT = "code_gift"  # a gift received by using an invite code
     CODE_RETURNED = "code_returned"  # unused gifts back to the creator of an ended code
+    REMOVED = "removed"  # taken out of your own balance, like a mistake fixed; they vanish
 
 
 class LedgerEntry(Base):

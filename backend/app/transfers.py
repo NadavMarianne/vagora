@@ -3,6 +3,9 @@
 Only when the market allows it (its "members can send coins" setting). The coins leave the
 sender and reach the other member in one step, with an entry in each one's history, and can't be
 taken back. Nobody can send more than they have.
+
+Also removing coins from your own balance, to fix a mistake like an allowance paid too early.
+Only your own: nobody can take anyone else's coins. The coins vanish, and your history says so.
 """
 
 from datetime import datetime
@@ -32,6 +35,12 @@ class SendIn(BaseModel):
 
 class SendView(BaseModel):
     my_balance: int
+
+
+class RemoveIn(BaseModel):
+    amount: Annotated[int, Field(ge=1, le=1_000_000_000)]
+    # Why, like "Allowance paid too early". Shown in your history.
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] = ""
 
 
 class SentView(BaseModel):
@@ -89,6 +98,20 @@ def send_coins(market_id: int, body: SendIn, user: CurrentUser, db: DbSession) -
     )
     signals.notify(db, [user.firebase_uid], f"market:{market_id}")
     return SendView(my_balance=sender.balance)
+
+
+@router.post("/{market_id}/remove")
+def remove_coins(market_id: int, body: RemoveIn, user: CurrentUser, db: DbSession) -> SendView:
+    """Removes coins from your own balance. They vanish; nobody gets them."""
+    me = get_membership(db, user, market_id)
+    try:
+        ledger.record(db, me, -body.amount, EntryKind.REMOVED, entry_note("Removed", body.note))
+    except ledger.NotEnoughCoins:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "You don't have that many coins.") from None
+    db.commit()
+    signals.notify(db, [user.firebase_uid], f"market:{market_id}")
+    return SendView(my_balance=me.balance)
 
 
 def member_in(db, market_id: int, username: str) -> Membership:
