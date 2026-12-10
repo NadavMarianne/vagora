@@ -2,10 +2,8 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { RemoveCoins } from "@/components/remove-coins";
 import { Body, Button, ErrorText, Heading, Info, Loading, Screen } from "@/components/ui";
 import { api } from "@/lib/api";
-import { DEMO } from "@/lib/demo-market";
 import { useStyles } from "@/lib/theme";
 import type { Theme } from "@/lib/themes";
 import type { LedgerEntry, Market, MyProposal, Order } from "@/lib/types";
@@ -23,7 +21,7 @@ export default function MarketScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   // How many transactions show: the 5 newest, then 10 more each time.
   const [shown, setShown] = useState(5);
-  const { data, error, reload } = useLoad(
+  const { data, error } = useLoad(
     useCallback(async (): Promise<MarketPage> => {
       // The market first: opening it pays any allowance that came due.
       const market = await api<Market>(`/markets/${id}`);
@@ -126,8 +124,6 @@ export default function MarketScreen() {
           )}
         </View>
       )}
-      {/* Rarely needed, so at the bottom: fixing a mistake in your own balance. */}
-      {id !== DEMO && <RemoveCoins market={market} onRemoved={reload} />}
     </Screen>
   );
 }

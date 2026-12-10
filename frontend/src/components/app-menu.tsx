@@ -223,6 +223,11 @@ function MenuPanel({ markets: known, onClose }: { markets: Market[]; onClose: ()
                   selected={on("settings")}
                   onPress={() => go(`/markets/${marketId}/settings`)}
                 />
+                <Item
+                  title="Remove coins"
+                  selected={on("remove-coins")}
+                  onPress={() => go(`/markets/${marketId}/remove-coins`)}
+                />
                 <Item title="Leave market" danger onPress={leave} />
                 {error !== "" && <Text style={styles.error}>{error}</Text>}
               </>

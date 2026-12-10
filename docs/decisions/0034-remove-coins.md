@@ -14,7 +14,7 @@ An allowance was set too early and paid coins that shouldn't exist. The app had 
 **A.**
 - It works only on **your own** balance. Nobody can take anyone else's coins.
 - The coins **vanish**: nobody gets them.
-- It's at the bottom of the market screen, and it asks before removing, since it can't be undone.
+- It's its own page, opened from the market menu just above "Leave market". It asks before removing, since it can't be undone.
 - Your history shows it as "Removed" or "Removed: <reason>".
 - It works in every market, even when sending coins is off.
 - Fixes in the database by hand are not done.
