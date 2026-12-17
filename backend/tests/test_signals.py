@@ -23,10 +23,12 @@ def notes(monkeypatch):
     sent = Sent()
     sent.paths = {}
 
-    def record(db, firebase_uids, reason, message="", path="", level="info"):
+    def record(db, firebase_uids, reason, message="", path="", level="info", topic=None):
         sent.extend((uid, reason, message) for uid in sorted(set(firebase_uids)))
         if message:
             sent.paths[message] = path
+            # Every message has a topic, so it can come as a push (decision 0035).
+            assert topic is not None, f"No topic for: {message}"
 
     monkeypatch.setattr(signals, "notify", record)
     return sent

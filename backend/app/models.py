@@ -32,6 +32,23 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String(30))
     # The app's look this person picked (see frontend/src/lib/themes.ts).
     theme: Mapped[str] = mapped_column(String(20), server_default="night")
+    # How much each topic pushes to their phone, like {"orders": "important"} (see app/push.py).
+    # A topic that isn't here pushes everything.
+    push_levels: Mapped[dict[str, str]] = mapped_column(JSONB, server_default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PushToken(Base):
+    """One phone that gets this person's push notifications: its Firebase Cloud Messaging address.
+
+    A phone has one address at a time. If someone else logs in on it, the address moves to them.
+    """
+
+    __tablename__ = "push_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    token: Mapped[str] = mapped_column(String(500), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

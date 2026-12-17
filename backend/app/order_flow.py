@@ -158,8 +158,8 @@ def announce(db: Session, changes: list[tuple[Order, str]]) -> None:
         }[what]
         reason = f"market:{order.market_id}"
         path = f"/markets/{order.market_id}/orders/{order.id}"
-        signals.notify(db, [order.buyer.firebase_uid], reason, buyer_news, path, level)
-        signals.notify(db, [order.seller.firebase_uid], reason, seller_news, path, level)
+        signals.notify(db, [order.buyer.firebase_uid], reason, buyer_news, path, level, "orders")
+        signals.notify(db, [order.seller.firebase_uid], reason, seller_news, path, level, "orders")
 
 
 def miss(order: Order, at: datetime) -> None:

@@ -6,6 +6,9 @@ screen at once. The note only says *that* something changed; the real data stays
 
 Notes are best effort: if one fails to send, the action itself still succeeds, and the app
 catches up the next time it loads a screen.
+
+A message with a topic also goes to people's phones as a push notification, if their choices for
+that topic allow it (decision 0035, app/push.py). Pushes are best effort too.
 """
 
 import json
@@ -15,13 +18,14 @@ from functools import cache
 from typing import Literal
 
 import firebase_admin
-from firebase_admin import credentials, firestore
-from sqlalchemy import select
+from firebase_admin import credentials, firestore, messaging
+from sqlalchemy import delete, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import Membership, Notification, User
+from app.models import Membership, Notification, PushToken, User
+from app.push import Topic, wants
 
 log = logging.getLogger(__name__)
 
@@ -32,14 +36,20 @@ Level = Literal["info", "good", "warning", "critical"]
 
 
 @cache
-def _client():
-    """The Firestore client, or None when no key is set (tests and local development)."""
+def _app():
+    """The Firebase connection, or None when no key is set (tests and local development)."""
     if not settings.firebase_service_account:
-        log.info("FIREBASE_SERVICE_ACCOUNT isn't set, so live updates are off.")
+        log.info("FIREBASE_SERVICE_ACCOUNT isn't set, so live updates and pushes are off.")
         return None
     key = json.loads(settings.firebase_service_account)
-    app = firebase_admin.initialize_app(credentials.Certificate(key), name="signals")
-    return firestore.client(app)
+    return firebase_admin.initialize_app(credentials.Certificate(key), name="signals")
+
+
+@cache
+def _client():
+    """The Firestore client, or None when no key is set."""
+    app = _app()
+    return None if app is None else firestore.client(app)
 
 
 def notify(
@@ -49,18 +59,22 @@ def notify(
     message: str = "",
     path: str = "",
     level: Level = "info",
+    topic: Topic | None = None,
 ) -> None:
     """Tells these people's apps that something changed.
 
     `reason` says what, like "invite" or "market:12". `message` is shown as a banner when set,
     and tapping the banner opens `path`, the app page it's about, like "/markets/12/orders/3".
     A message is also saved in each person's notifications list, so it's there later even if
-    their app was closed. Call this after the action itself was committed.
+    their app was closed. With a `topic`, a message also goes to their phones as a push, as much
+    as each person's choices for that topic allow. Call this after the action itself was committed.
     """
     uids = set(firebase_uids)
     if not uids:
         return
     ids = save(db, uids, message, path, level) if message else {}
+    if message and topic:
+        push(db, uids, message, path, level, topic, ids)
     try:
         client = _client()
         if client is None:
@@ -101,6 +115,105 @@ def save(db: Session, uids: set[str], message: str, path: str, level: Level) -> 
         return {}
 
 
+def phones_for(db: Session, uids: set[str], topic: Topic, level: Level) -> list[tuple[str, str]]:
+    """The phones a push goes to: (Firebase ID, phone address) for each phone of each person whose
+    choices for this topic allow a message of this color."""
+    rows = db.execute(
+        select(User.firebase_uid, User.push_levels, PushToken.token)
+        .join(PushToken, PushToken.user_id == User.id)
+        .where(User.firebase_uid.in_(uids))
+    ).all()
+    return [(uid, token) for uid, levels, token in rows if wants(levels, topic, level)]
+
+
+def push(
+    db: Session,
+    uids: set[str],
+    message: str,
+    path: str,
+    level: Level,
+    topic: Topic,
+    ids: dict[str, int],
+) -> None:
+    """Sends a message to these people's phones as a push. Tapping it opens `path`."""
+    try:
+        phones = phones_for(db, uids, topic, level)
+        app = _app()
+        if not phones or app is None:
+            return
+        pushes = [
+            messaging.Message(
+                token=token,
+                notification=messaging.Notification(body=message),
+                # For the app: what to open, and which saved notification to mark read.
+                data={"path": path, "id": str(ids.get(uid, ""))},
+                android=messaging.AndroidConfig(priority="high"),
+            )
+            for uid, token in phones
+        ]
+        answer = messaging.send_each(pushes, app=app)
+        # Phones that are gone (the app was removed, or the address changed) are forgotten.
+        gone = [
+            token
+            for (_, token), sent in zip(phones, answer.responses, strict=True)
+            if isinstance(
+                sent.exception, messaging.UnregisteredError | messaging.SenderIdMismatchError
+            )
+        ]
+        if gone:
+            db.execute(delete(PushToken).where(PushToken.token.in_(gone)))
+            db.commit()
+    except Exception:
+        db.rollback()
+        log.exception("Couldn't send push notifications.")
+
+
+def test_push(db: Session, user: User) -> list[str]:
+    """Sends a test push to each of this person's phones. Returns what happened, in plain words,
+    so the app can show it (Settings → Notifications → Send a test notification)."""
+    tokens = list(
+        db.scalars(
+            select(PushToken.token).where(PushToken.user_id == user.id).order_by(PushToken.id)
+        )
+    )
+    if not tokens:
+        return [
+            "This server doesn't know any phone of yours yet. Open the app and allow notifications."
+        ]
+    app = _app()
+    if app is None:
+        return ["Push notifications are off on this server (no Firebase key)."]
+    pushes = [
+        messaging.Message(
+            token=token,
+            notification=messaging.Notification(body="This is a test notification. It works!"),
+            # "test" lets it show even while the app is open.
+            data={"path": "/settings", "id": "", "test": "1"},
+            android=messaging.AndroidConfig(priority="high"),
+        )
+        for token in tokens
+    ]
+    try:
+        answer = messaging.send_each(pushes, app=app)
+    except Exception as error:
+        log.exception("Couldn't send a test push.")
+        return [f"Firebase refused: {error}"]
+    report, gone = [], []
+    for number, (token, sent) in enumerate(zip(tokens, answer.responses, strict=True), start=1):
+        if sent.exception is None:
+            report.append(f"Phone {number}: sent.")
+        else:
+            report.append(f"Phone {number}: {type(sent.exception).__name__}: {sent.exception}")
+            if isinstance(
+                sent.exception, messaging.UnregisteredError | messaging.SenderIdMismatchError
+            ):
+                gone.append(token)
+    if gone:
+        db.execute(delete(PushToken).where(PushToken.token.in_(gone)))
+        db.commit()
+    return report
+
+
 def market_members(db: Session, market_id: int) -> list[str]:
     """The Firebase IDs of everyone currently in a market."""
     return list(
@@ -113,7 +226,12 @@ def market_members(db: Session, market_id: int) -> list[str]:
 
 
 def notify_market(
-    db: Session, market_id: int, message: str = "", but: User | None = None, path: str = ""
+    db: Session,
+    market_id: int,
+    message: str = "",
+    but: User | None = None,
+    path: str = "",
+    topic: Topic | None = None,
 ) -> None:
     """Tells everyone in a market that something in it changed.
 
@@ -123,7 +241,9 @@ def notify_market(
     members = market_members(db, market_id)
     if but is not None:
         members = [uid for uid in members if uid != but.firebase_uid]
-    notify(db, members, f"market:{market_id}", message, path or f"/markets/{market_id}")
+    notify(
+        db, members, f"market:{market_id}", message, path or f"/markets/{market_id}", topic=topic
+    )
 
 
 def announce_new_version() -> bool:

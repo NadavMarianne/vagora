@@ -108,7 +108,7 @@ def tell(db: Session, order: Order, to: User, message: str, level: signals.Level
     other = order.buyer if to.id == order.seller_id else order.seller
     reason = f"market:{order.market_id}"
     signals.notify(db, [other.firebase_uid], reason)
-    signals.notify(db, [to.firebase_uid], reason, message, order_path(order), level)
+    signals.notify(db, [to.firebase_uid], reason, message, order_path(order), level, "orders")
 
 
 def order_path(order: Order) -> str:

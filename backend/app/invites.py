@@ -127,6 +127,7 @@ def send_invite(
         "invite",
         f"{user.display_name} invited you to {market_name}",
         "/",
+        topic="members",
     )
     signals.notify_market(db, market_id)
     return pending_view(invite)
@@ -192,7 +193,9 @@ def accept_invite(invite_id: int, user: CurrentUser, db: DbSession) -> MarketVie
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "You're already in this market.") from error
     market = membership.market
-    signals.notify_market(db, market.id, f"{user.display_name} joined {market.name}", but=user)
+    signals.notify_market(
+        db, market.id, f"{user.display_name} joined {market.name}", but=user, topic="members"
+    )
     return view(membership)
 
 

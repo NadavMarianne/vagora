@@ -4,6 +4,16 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "test": {
+      "channel": "test",
+      "distribution": "internal",
+      "env": {
+        "APP_VARIANT": "test"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "production": {
       "channel": "production",
       "autoIncrement": true,

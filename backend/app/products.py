@@ -338,6 +338,7 @@ def tell_sellers(db: Session, product: Product, sellers: list[User], by: User) -
                 f"market:{product.market_id}",
                 f"{by.display_name} asks you to sell {product.name}",
                 f"/markets/{product.market_id}/proposals/{proposal.id}",
+                topic="store",
             )
 
 
@@ -443,7 +444,9 @@ def tell_owners(db: Session, product: Product, request: ProductRequest, message:
     waiting = ownership.waiting_for(request) if request.status == RequestStatus.PENDING else set()
     if waiting:
         uids = db.scalars(select(User.firebase_uid).where(User.id.in_(waiting)))
-        signals.notify(db, uids, f"market:{product.market_id}", message, product_path(product))
+        signals.notify(
+            db, uids, f"market:{product.market_id}", message, product_path(product), topic="store"
+        )
 
 
 @router.post("/products/{product_id}/proposals", status_code=status.HTTP_201_CREATED)
@@ -528,6 +531,7 @@ def accept_proposal(
         f"{user.display_name} now sells {product.name}",
         product_path(product),
         "good",
+        topic="store",
     )
     return product_view(product, user, db)
 
@@ -547,4 +551,5 @@ def decline_proposal(market_id: int, proposal_id: int, user: CurrentUser, db: Db
         f"{user.display_name} declined to sell {product.name}",
         product_path(product),
         "warning",
+        topic="store",
     )

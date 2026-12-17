@@ -6,6 +6,7 @@ Good ideas that aren't being built yet. When one is picked up, it gets a decisio
 - Changing your username, limited to about once every 30 days.
 - Logging in with your username, through the backend so emails stay private (see decision 0013).
 - Disabling an account instantly, not only when its login expires (needs a Firebase secret key; see decision 0014).
+- Locking down the Firebase app keys in Google Cloud: each key only for the Firebase services it needs, and the Android keys only for our app. They're public by design (they ship inside the app, and GitHub's scanner flags them), so this only stops misuse of free quotas. Try it on the test app first, since a wrong limit breaks login or pushes. Needed before switching a project to a paid plan.
 
 - Login emails (verification, password reset) sent from our own domain instead of Firebase's default address, so they don't land in spam. Needs a domain we own, set up with SPF and DKIM. Before going live.
 
@@ -36,7 +37,10 @@ Good ideas that aren't being built yet. When one is picked up, it gets a decisio
 - Showing every time in each person's own time zone.
 
 ## Notifications and jobs
-- Push notifications, like "your allowance arrived". This brings a scheduled job.
+- A push when your allowance arrives. Allowances are paid when someone opens the market, so this needs a scheduled job (decision 0035).
+- A Games topic for push notifications, once games send notifications (decision 0035).
+- Richer push notifications: expanding one on the phone shows nothing more today. Give it a title (like the market's name) and more in the expanded view (decision 0035). Next up.
+- Push choices per market: the topic choices (Everything, Important, Urgent only, Off) set separately for each market, not only once for all of them (decision 0035).
 - In production on paid hosting, scheduled jobs take over timed work, such as deleting old empty markets.
 
 ## Games
