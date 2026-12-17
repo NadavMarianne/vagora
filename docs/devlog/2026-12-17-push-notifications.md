@@ -4,3 +4,11 @@
 - Push notifications need a new APK, so following decision 0031 the waiting library updates come with it: 5 small updates inside Expo SDK 58 (expo 58.1.4, expo-router 58.1.1, expo-updates 58.0.24, @expo/ui 58.2.0, react-native-worklets 0.13.3), with `npx expo install --fix`.
 - Checks: `tsc` and `expo lint` pass, `expo-doctor` passes all 20 checks.
 - The app version goes to 1.2.0 at the same time, so nothing new reaches the 1.1.0 APK as an update by mistake. Everything waits for the new APK.
+
+## Push notifications (decision 0035)
+- Chose Firebase Cloud Messaging directly (the backend already has the key), a choice per topic in Settings (Everything, Important, Urgent only, Off, with a warning before Off), and no allowance push for now.
+- Started with topics by subject, then by color, and settled on both: each topic has its own level.
+- Games has no notifications yet, so it has no topic for now.
+- Backend: each phone's address in `push_tokens`, each person's choices in `users.push_levels`, and every notification with a message now has a topic. Tests cover the choices, phones moving between people, gone phones, and muted topics still landing in the list.
+- App: asks to show notifications after login, registers the phone, opens the right page on tap, forgets the phone on logout. In-app banners stay as they were, so nothing shows twice.
+- Pushes don't work in Expo Go, so there's a test app ("Vagora test") that installs next to the real one.
