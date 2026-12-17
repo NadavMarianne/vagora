@@ -4,7 +4,7 @@
 A platform for creating small market systems. It starts as a private market for two people with their own currency, and is designed to grow into a platform anyone can configure.
 
 ## First use
-Two people (the author and his girlfriend) buy things from each other with a shared virtual currency. A purchase is a real obligation: if one buys a favor, the other is expected to do it. How that is acknowledged, enforced, and what happens when it isn't done are open design questions (see open questions).
+Two people buy things from each other with a shared virtual currency. A purchase is a real obligation: if one buys a favor, the other is expected to do it. How that is acknowledged, enforced, and what happens when it isn't done are open design questions (see open questions).
 
 ## Goals
 - Works on phones (Android and iPhone), online and available any time.

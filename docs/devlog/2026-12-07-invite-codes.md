@@ -1,6 +1,6 @@
 # 2026-12-07: Codes & links
 
-- The birthday welcome needed a way in for someone without an account yet. Invites are by username, so they can't be prepared in advance.
+- Welcoming someone new needed a way in for someone without an account yet. Invites are by username, so they can't be prepared in advance.
 - Considered: invites by email (a second way to identify people, and a way to probe which emails have accounts) and a hard-coded welcome for one person (private data in the code). Chose invite codes (decision 0032).
 - A code has a welcome message, an optional gift, a number of uses and an expiry. Anyone with it joins the market, or just gets the gift if they're already in, so it also works for lotteries and gifts.
 - Markets have no owners yet, so a gift can't create coins: it's held from the creator's balance when the code is made, and what isn't used comes back. Owners, co-owners and "inflating gifts" are in ideas.md.
