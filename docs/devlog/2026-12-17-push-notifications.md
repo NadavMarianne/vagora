@@ -12,3 +12,4 @@
 - Backend: each phone's address in `push_tokens`, each person's choices in `users.push_levels`, and every notification with a message now has a topic. Tests cover the choices, phones moving between people, gone phones, and muted topics still landing in the list.
 - App: asks to show notifications after login, registers the phone, opens the right page on tap, forgets the phone on logout. In-app banners stay as they were, so nothing shows twice.
 - Pushes don't work in Expo Go, so there's a test app ("Vagora test") that installs next to the real one.
+- GitHub's secret scanning flagged the Firebase files. They hold Firebase app keys, which are public by design (they ship inside every APK), like the ones already in `config.ts`. Checked the whole history for real secrets (service account, database password, tokens): none. Both Firebase projects are on the free plan, so the alerts were closed as "won't fix", and locking the keys down went to the ideas list.
