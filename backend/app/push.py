@@ -11,7 +11,7 @@ The sending itself is in app/signals.py, next to the live updates, and uses the 
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, status
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy import delete, select
 
 from app.models import PushToken
@@ -53,6 +53,9 @@ class PushSettings(BaseModel):
 
 class PushSettingsUpdate(BaseModel):
     """Topics to change. Leave out the ones that stay the same."""
+
+    # An unknown topic is a mistake, not something to ignore.
+    model_config = ConfigDict(extra="forbid")
 
     orders: Choice | None = None
     store: Choice | None = None

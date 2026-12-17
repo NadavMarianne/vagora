@@ -13,6 +13,7 @@ import { warmUp } from "@/lib/api";
 import { useTooOld } from "@/lib/app-version";
 import { LiveProvider } from "@/lib/live";
 import { NotificationsProvider } from "@/lib/notifications";
+import { PushSetup } from "@/lib/push";
 import { SessionProvider, useSession } from "@/lib/session";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { FONTS } from "@/lib/themes";
@@ -79,6 +80,7 @@ function Themed() {
       <Screens />
       <Tour />
       <LiveBanner />
+      <PushSetup />
     </GestureHandlerRootView>
   );
 }
