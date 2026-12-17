@@ -87,6 +87,9 @@ function PushChoices() {
   const { data, error } = useLoad(useCallback(() => api<PushSettings>("/push/settings"), []));
   const [choices, setChoices] = useState<PushSettings | null>(null);
   const saving = useAction();
+  const testing = useAction();
+  // What the test notification did, line by line.
+  const [report, setReport] = useState<string[] | null>(null);
   const shown = choices ?? data;
 
   function save(topic: Topic, choice: Choice) {
@@ -142,6 +145,20 @@ function PushChoices() {
           </View>
         ))}
       <ErrorText>{saving.error}</ErrorText>
+      <Button
+        title="Send a test notification"
+        kind="secondary"
+        onPress={() =>
+          testing.run(async () => {
+            setReport(null);
+            setReport((await api<{ lines: string[] }>("/push/test", { method: "POST" })).lines);
+          })
+        }
+      />
+      {report?.map((line) => (
+        <Small key={line}>{line}</Small>
+      ))}
+      <ErrorText>{testing.error}</ErrorText>
       <Small>
         If nothing arrives, check that vagora may show notifications in your phone’s settings.
       </Small>

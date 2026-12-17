@@ -173,3 +173,19 @@ def test_no_push_for_silent_refreshes(home, sent):
     dana.post(f"/markets/{market_id}/remove", json={"amount": 5})
 
     assert sent.pushes == []
+
+
+def test_a_test_push_says_what_happened(member, sent):
+    dana = member("dana_k")
+
+    assert dana.post("/push/test").json()["lines"][0].startswith("This server doesn't know")
+
+    dana.put("/push/token", json={"token": "dana-phone"})
+    dana.put("/push/token", json={"token": "old-phone"})
+    sent.gone.add("old-phone")
+
+    assert dana.post("/push/test").json()["lines"] == [
+        "Phone 1: sent.",
+        "Phone 2: UnregisteredError: gone",
+    ]
+    assert [p.token for p in sent.pushes] == ["dana-phone", "old-phone"]
