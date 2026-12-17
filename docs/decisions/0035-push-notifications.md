@@ -12,6 +12,8 @@ Notifications only showed while the app was open (live banners, decision 0020) o
 
 ## Decision
 - **Firebase directly.** No new service, and no new place holding a secret.
+  - The backend's key (`vagora-signals`, decision 0020) gets one more role in both projects: **Firebase Cloud Messaging API Admin**, which only allows sending pushes. Without it, Firebase refuses with `cloudmessaging.messages.create` denied.
+  - **Settings → Notifications → Send a test notification** sends a push to your own phones and shows what happened, line by line.
 - **A choice per topic, in Settings → Notifications**, saved on the server (the same on every phone):
   - Topics: **Orders**, **Store**, **Coins**, **Members & invites**. Games has none yet (it only refreshes screens), so it gets a topic when it has notifications.
   - Choices: **Everything** (the default), **Important** (orange and red), **Urgent only** (red), and **Off**. Green and blue count the same.
