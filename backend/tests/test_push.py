@@ -126,7 +126,9 @@ def test_coins_sent_push_to_the_receivers_phone(home, sent):
     dana.post(f"/markets/{market_id}/send", json={"to": "noa_r", "amount": 5, "note": "Thanks"})
 
     assert [p.token for p in sent.pushes] == ["noa-phone"]
+    assert sent.pushes[0].notification.title == "Home"  # the market's name
     assert sent.pushes[0].notification.body == "Dana_K sent you 5 hearts: Thanks"
+    assert sent.pushes[0].android.notification.color == "#4ADE80"  # green, like in the app
     assert sent.pushes[0].data["path"] == f"/markets/{market_id}"
     # The saved notification, so tapping the push marks it read.
     saved = noa.get("/notifications").json()[0]
@@ -189,3 +191,15 @@ def test_a_test_push_says_what_happened(member, sent):
         "Phone 2: UnregisteredError: gone",
     ]
     assert [p.token for p in sent.pushes] == ["dana-phone", "old-phone"]
+
+
+def test_news_outside_a_market_is_titled_vagora(member, sent):
+    dana, noa = member("dana_k"), member("noa_r")
+    noa.put("/push/token", json={"token": "noa-phone"})
+    market_id = dana.post("/markets", json=NEW_MARKET).json()["id"]
+
+    dana.post(f"/markets/{market_id}/invites", json={"username": "noa_r"})
+
+    assert sent.pushes[0].notification.title == "Vagora"
+    assert sent.pushes[0].notification.body == "Dana_K invited you to Home"
+    assert sent.pushes[0].android.notification.color == "#A78BFA"  # info

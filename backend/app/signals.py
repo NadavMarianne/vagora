@@ -24,7 +24,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import Membership, Notification, PushToken, User
+from app.models import Market, Membership, Notification, PushToken, User
 from app.push import Topic, wants
 
 log = logging.getLogger(__name__)
@@ -74,7 +74,7 @@ def notify(
         return
     ids = save(db, uids, message, path, level) if message else {}
     if message and topic:
-        push(db, uids, message, path, level, topic, ids)
+        push(db, uids, message, path, level, topic, ids, reason)
     try:
         client = _client()
         if client is None:
@@ -126,6 +126,26 @@ def phones_for(db: Session, uids: set[str], topic: Topic, level: Level) -> list[
     return [(uid, token) for uid, levels, token in rows if wants(levels, topic, level)]
 
 
+# Each level's color, as in the app's default look (frontend/src/lib/themes.ts, "night").
+LEVEL_COLOR: dict[str, str] = {
+    "info": "#A78BFA",
+    "good": "#4ADE80",
+    "warning": "#F59E0B",
+    "critical": "#F87171",
+}
+
+
+def push_title(db: Session, reason: str) -> str:
+    """A push's title: the market's name for news in a market, or "Vagora"."""
+    if reason.startswith("market:") and reason.removeprefix("market:").isdigit():
+        name = db.scalar(
+            select(Market.name).where(Market.id == int(reason.removeprefix("market:")))
+        )
+        if name:
+            return name
+    return "Vagora"
+
+
 def push(
     db: Session,
     uids: set[str],
@@ -134,20 +154,32 @@ def push(
     level: Level,
     topic: Topic,
     ids: dict[str, int],
+    reason: str = "",
 ) -> None:
-    """Sends a message to these people's phones as a push. Tapping it opens `path`."""
+    """Sends a message to these people's phones as a push. Tapping it opens `path`.
+
+    Its title is the market it's about (from a reason like "market:12"), or "Vagora" for things
+    outside a market, like invites. Expanding it shows the whole message. Its icon takes the
+    message's color, like in the app.
+    """
     try:
         phones = phones_for(db, uids, topic, level)
         app = _app()
         if not phones or app is None:
             return
+        title = push_title(db, reason)
         pushes = [
             messaging.Message(
                 token=token,
-                notification=messaging.Notification(body=message),
+                notification=messaging.Notification(title=title, body=message),
                 # For the app: what to open, and which saved notification to mark read.
                 data={"path": path, "id": str(ids.get(uid, ""))},
-                android=messaging.AndroidConfig(priority="high"),
+                android=messaging.AndroidConfig(
+                    priority="high",
+                    notification=messaging.AndroidNotification(
+                        color=LEVEL_COLOR[level], channel_id="default"
+                    ),
+                ),
             )
             for uid, token in phones
         ]
@@ -186,10 +218,17 @@ def test_push(db: Session, user: User) -> list[str]:
     pushes = [
         messaging.Message(
             token=token,
-            notification=messaging.Notification(body="This is a test notification. It works!"),
+            notification=messaging.Notification(
+                title="Vagora", body="This is a test notification. It works!"
+            ),
             # "test" lets it show even while the app is open.
             data={"path": "/settings", "id": "", "test": "1"},
-            android=messaging.AndroidConfig(priority="high"),
+            android=messaging.AndroidConfig(
+                priority="high",
+                notification=messaging.AndroidNotification(
+                    color=LEVEL_COLOR["good"], channel_id="default"
+                ),
+            ),
         )
         for token in tokens
     ]
