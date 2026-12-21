@@ -23,6 +23,11 @@ Notifications only showed while the app was open (live banners, decision 0020) o
 - Every notification with a message has a topic; the tests check it.
 - While the app is open, news still comes as the in-app banner, and the push stays quiet, so nothing shows twice.
 - Tapping a push opens the page it's about and marks it read.
+- **How a push looks:** its title is the market's name ("Vagora" for news outside a market), expanding it shows the whole text, and pushes from the same market stack together in one group.
+  - To get the groups, pushes are sent as data that the app's notifications library turns into a notification itself (Firebase's ready-made notifications have no group). This works while the app is closed, with no app code.
+  - The library never shows those while the app is open, which fits: the banner shows the news then. Only the test push is also sent as a ready-made notification, since you press that button with the app open.
+  - Each push also carries its message's color. Some phones (like Samsung) ignore it and show the app's icon, and that's fine.
+  - Some phone makers (like Xiaomi or Huawei) may hold data pushes back after the app is swiped away. Worth watching for.
 - Each phone's address is saved on the server. A phone belongs to whoever logged in on it last. Logging out forgets it, and addresses Firebase says are gone are removed.
 - **A test app** ("Vagora test", package `com.vagora.app.test`) can be built next to the real one, with the `test` profile in `eas.json`. It uses the development Firebase project and backend, and gets updates on its own `test` channel. Pushes can't be tested in Expo Go.
 

@@ -39,7 +39,6 @@ Good ideas that aren't being built yet. When one is picked up, it gets a decisio
 ## Notifications and jobs
 - A push when your allowance arrives. Allowances are paid when someone opens the market, so this needs a scheduled job (decision 0035).
 - A Games topic for push notifications, once games send notifications (decision 0035).
-- Richer push notifications: expanding one on the phone shows nothing more today. Give it a title (like the market's name) and more in the expanded view (decision 0035). Next up.
 - Push choices per market: the topic choices (Everything, Important, Urgent only, Off) set separately for each market, not only once for all of them (decision 0035).
 - In production on paid hosting, scheduled jobs take over timed work, such as deleting old empty markets.
 

@@ -17,3 +17,10 @@
 - Also learned: an update published while its APK is still waiting in the build queue is older than the APK's own code, so the app ignores it. Publish updates after the build finishes.
 - Full test on one phone, with the bot: an invite and coins both pushed, tapping opened the right page, a muted topic didn't push but stayed in the list, the Off warning showed, and a logged-out phone got nothing.
 - Two follow-ups went to the ideas list: richer pushes (expanding one shows nothing more yet), and push choices per market.
+
+## Richer pushes (2026-12-21)
+- Picked: a title (the market's name), the whole text when expanded, color by importance, and pushes grouped per market.
+- Firebase's ready-made notifications can't group, but the app's notifications library can build the notification itself from a data push, groups included. So the server now sends data pushes, and the app needed no change.
+- Tested with the bot: 3 coin pushes stacked under "Push test", the invite stood apart as "Vagora", and expanding showed the whole note.
+- The test button then showed nothing: the library never shows data pushes while the app is open (and you press it with the app open). The test push now also goes as a ready-made notification, and it works.
+- The color didn't show on the test phone (some phones ignore it). Not needed, so left as is.
