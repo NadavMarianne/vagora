@@ -136,11 +136,25 @@ LEVEL_COLOR: dict[str, str] = {
 
 
 def push_message(
-    token: str, title: str, text: str, level: str, group: str, data: dict[str, str]
+    token: str,
+    title: str,
+    text: str,
+    level: str,
+    group: str,
+    data: dict[str, str],
+    shown_while_open: bool = False,
 ) -> messaging.Message:
     """One push, sent as data that the app's notifications library turns into a notification
     itself (expo-notifications reads these fields). That lets pushes stack in a group per market,
-    which Firebase's ready-made notifications can't do. Expanding one shows the whole text."""
+    which Firebase's ready-made notifications can't do. Expanding one shows the whole text.
+
+    The library never shows data pushes while the app is open. shown_while_open adds a ready-made
+    notification too, which the app is asked about and can show (the test push needs that)."""
+    shown = None
+    if shown_while_open:
+        shown = messaging.AndroidNotification(
+            title=title, body=text, color=LEVEL_COLOR[level], channel_id="default"
+        )
     return messaging.Message(
         token=token,
         data={
@@ -155,7 +169,7 @@ def push_message(
             **data,
         },
         # Delivered right away, even if the phone is resting.
-        android=messaging.AndroidConfig(priority="high"),
+        android=messaging.AndroidConfig(priority="high", notification=shown),
     )
 
 
@@ -242,6 +256,7 @@ def test_push(db: Session, user: User) -> list[str]:
             "vagora",
             # "test" lets it show even while the app is open.
             {"path": "/settings", "id": "", "test": "1"},
+            shown_while_open=True,
         )
         for token in tokens
     ]

@@ -195,6 +195,10 @@ def test_a_test_push_says_what_happened(member, sent):
         "Phone 2: UnregisteredError: gone",
     ]
     assert [p.token for p in sent.pushes] == ["dana-phone", "old-phone"]
+    # The app is open when you press the button, so the test push is one the app can show.
+    shown = sent.pushes[0].android.notification
+    assert shown.title == "Vagora"
+    assert shown.channel_id == "default"
 
 
 def test_news_outside_a_market_is_titled_vagora(member, sent):
@@ -209,3 +213,5 @@ def test_news_outside_a_market_is_titled_vagora(member, sent):
     assert data["message"] == "Dana_K invited you to Home"
     assert data["color"] == "#A78BFA"  # info
     assert data["threadIdentifier"] == "vagora"
+    # Real news is data only, so it can stack in a group (and stays quiet while the app is open).
+    assert sent.pushes[0].android.notification is None
