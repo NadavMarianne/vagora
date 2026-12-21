@@ -18,6 +18,7 @@ from app import ownership, signals, store
 from app.markets import get_membership
 from app.models import (
     CoinMode,
+    Market,
     Membership,
     Offer,
     Product,
@@ -29,6 +30,7 @@ from app.models import (
     RequestStatus,
     User,
 )
+from app.push_details import coins, when
 from app.store import OfferTerms, OfferView, Price
 from app.users import CurrentUser, DbSession, Username
 
@@ -329,6 +331,7 @@ def product_path(product: Product) -> str:
 def tell_sellers(db: Session, product: Product, sellers: list[User], by: User) -> None:
     """Refreshes everyone's screens. Each new seller gets a banner that opens their proposal."""
     signals.notify_market(db, product.market_id)
+    market = db.get(Market, product.market_id)
     asked = {s.id for s in sellers}
     for proposal in product.proposals:
         if proposal.status == ProposalStatus.PENDING and proposal.seller_id in asked:
@@ -339,6 +342,8 @@ def tell_sellers(db: Session, product: Product, sellers: list[User], by: User) -
                 f"{by.display_name} asks you to sell {product.name}",
                 f"/markets/{product.market_id}/proposals/{proposal.id}",
                 topic="store",
+                details=f"At {coins(market, proposal.price)}. Answer by "
+                f"{when(market, proposal.expires_at)}.",
             )
 
 
@@ -445,7 +450,13 @@ def tell_owners(db: Session, product: Product, request: ProductRequest, message:
     if waiting:
         uids = db.scalars(select(User.firebase_uid).where(User.id.in_(waiting)))
         signals.notify(
-            db, uids, f"market:{product.market_id}", message, product_path(product), topic="store"
+            db,
+            uids,
+            f"market:{product.market_id}",
+            message,
+            product_path(product),
+            topic="store",
+            details="It waits for your approval.",
         )
 
 

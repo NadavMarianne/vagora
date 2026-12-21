@@ -19,7 +19,18 @@ from sqlalchemy.orm import Session
 
 from app import ledger, order_flow, signals, store
 from app.markets import get_membership
-from app.models import EntryKind, Market, Membership, Offer, Order, OrderStatus, Product, User
+from app.models import (
+    CoinMode,
+    EntryKind,
+    Market,
+    Membership,
+    Offer,
+    Order,
+    OrderStatus,
+    Product,
+    User,
+)
+from app.push_details import coins, span, when
 from app.users import CurrentUser, DbSession
 
 router = APIRouter(prefix="/markets/{market_id}", tags=["store"])
@@ -103,12 +114,48 @@ def conflict(message: str) -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, message)
 
 
-def tell(db: Session, order: Order, to: User, message: str, level: signals.Level = "info") -> None:
-    """Refreshes both sides' screens, with a banner for `to` that opens the order."""
+def tell(
+    db: Session,
+    order: Order,
+    to: User,
+    message: str,
+    level: signals.Level = "info",
+    details: str = "",
+) -> None:
+    """Refreshes both sides' screens, with a banner for `to` that opens the order. A push also
+    shows `details` when expanded."""
     other = order.buyer if to.id == order.seller_id else order.seller
     reason = f"market:{order.market_id}"
+    path = order_path(order)
     signals.notify(db, [other.firebase_uid], reason)
-    signals.notify(db, [to.firebase_uid], reason, message, order_path(order), level, "orders")
+    signals.notify(db, [to.firebase_uid], reason, message, path, level, "orders", details)
+
+
+def market_of(db: Session, order: Order) -> Market:
+    return db.get(Market, order.market_id)
+
+
+def until(db: Session, order: Order) -> str:
+    """When an open order is due, as a sentence for the seller's push."""
+    at = when(market_of(db, order), order.due_at)
+    if order.delivery == "on_request":
+        return f"{order.buyer.display_name} can ask for it until {at}."
+    return f"Due {at}."
+
+
+def buyer_until(db: Session, order: Order) -> str:
+    """When an open order is due, as a sentence for the buyer's push."""
+    at = when(market_of(db, order), order.due_at)
+    if order.delivery == "on_request":
+        return f"You can ask for it until {at}."
+    return f"Due {at}."
+
+
+def kept(db: Session, order: Order, amount: int) -> str:
+    """What the seller was paid when an order ended, as a sentence, or "" if nothing was."""
+    if amount <= 0 or order.coin_mode != CoinMode.TO_SELLER:
+        return ""
+    return f"You got {coins(market_of(db, order), amount)}."
 
 
 def order_path(order: Order) -> str:
@@ -162,7 +209,9 @@ def buy(market_id: int, offer_id: int, user: CurrentUser, db: DbSession) -> Orde
     db.add(order)
     db.commit()
     signals.notify_market(db, market_id)
-    tell(db, order, offer.seller, f"{user.display_name} bought {product.name}")
+    paid = coins(market_of(db, order), order.price)
+    details = f"{paid}. {until(db, order)}"
+    tell(db, order, offer.seller, f"{user.display_name} bought {product.name}", details=details)
     return order_view(order, user)
 
 
@@ -292,16 +341,19 @@ def claim_done(market_id: int, order_id: int, user: CurrentUser, db: DbSession) 
         order.contest_until = None
         message = f"{user.display_name} says {order.product_name} was done, and disputes the refund"
         level = "critical"
+        details = "The refund waits until you two sort it out."
     else:
         order.status = OrderStatus.DONE_CLAIMED
         order.done_claimed_at = store.now()
         message = f"{user.display_name} says {order.product_name} is done"
+        at = when(market_of(db, order), order_flow.auto_complete_at(order))
+        details = f"Confirm it, or dispute it if it wasn't done. It counts as done {at}."
     order.refund_requested = False
     order.new_deadline_seconds = None
     order.new_deadline_asked_at = None
     order.new_deadline_answer_by = None
     db.commit()
-    tell(db, order, order.buyer, message, level)
+    tell(db, order, order.buyer, message, level, details)
     return order_view(order, user)
 
 
@@ -312,7 +364,9 @@ def dispute(market_id: int, order_id: int, user: CurrentUser, db: DbSession) -> 
     as_buyer(order, user, OrderStatus.DONE_CLAIMED)
     order.status = OrderStatus.DISPUTED
     db.commit()
-    tell(db, order, order.seller, f"{user.display_name} disputes {order.product_name}", "critical")
+    message = f"{user.display_name} disputes {order.product_name}"
+    details = f"{user.display_name} says it wasn't done. Talk it over, or refund it."
+    tell(db, order, order.seller, message, "critical", details)
     return order_view(order, user)
 
 
@@ -341,17 +395,23 @@ def cancel(market_id: int, order_id: int, user: CurrentUser, db: DbSession) -> O
             order.seller,
             f"{user.display_name} cancels {order.product_name}. Contest it if it was done.",
             "critical",
+            f"If you did it, say so by {when(market, order.contest_until)}. If not, "
+            f"{user.display_name} gets back all {coins(market, order.price)}.",
         )
         return order_view(order, user)
     if not order.refundable:
         raise conflict("This order isn't refundable. You can discard it or ask for a refund.")
     if order.due_at <= store.now():
         raise conflict("The time to cancel has passed.")
-    order_flow.end(
-        db, order, OrderStatus.CANCELLED, order_flow.share(order.price, order.refund_percent)
-    )
+    refund = order_flow.share(order.price, order.refund_percent)
+    order_flow.end(db, order, OrderStatus.CANCELLED, refund)
     db.commit()
-    tell(db, order, order.seller, f"{user.display_name} cancelled {order.product_name}", "critical")
+    message = f"{user.display_name} cancelled {order.product_name}"
+    back = coins(market_of(db, order), refund)
+    details = f"{user.display_name} got back {back} ({order.refund_percent}%)."
+    if paid := kept(db, order, order.price - refund):
+        details += f" {paid}"
+    tell(db, order, order.seller, message, "critical", details)
     return order_view(order, user)
 
 
@@ -364,7 +424,14 @@ def discard(market_id: int, order_id: int, user: CurrentUser, db: DbSession) -> 
         raise conflict("This order is refundable, so cancel it instead.")
     order_flow.end(db, order, OrderStatus.DISCARDED, 0)
     db.commit()
-    tell(db, order, order.seller, f"{user.display_name} gave up {order.product_name}")
+    details = kept(db, order, order.price) or "The order is over."
+    tell(
+        db,
+        order,
+        order.seller,
+        f"{user.display_name} gave up {order.product_name}",
+        details=details,
+    )
     return order_view(order, user)
 
 
@@ -377,7 +444,10 @@ def request_refund(market_id: int, order_id: int, user: CurrentUser, db: DbSessi
         raise conflict("This order is refundable, so cancel it instead.")
     order.refund_requested = True
     db.commit()
-    tell(db, order, order.seller, f"{user.display_name} asks for a refund for {order.product_name}")
+    message = f"{user.display_name} asks for a refund for {order.product_name}"
+    price = coins(market_of(db, order), order.price)
+    details = f"Refund the {price}, or decline and keep the order going."
+    tell(db, order, order.seller, message, details=details)
     return order_view(order, user)
 
 
@@ -401,7 +471,14 @@ def refund(market_id: int, order_id: int, user: CurrentUser, db: DbSession) -> O
     )
     order_flow.end(db, order, ended_as, order.price)
     db.commit()
-    tell(db, order, order.buyer, f"{user.display_name} refunded {order.product_name}")
+    details = f"You got back all {coins(market_of(db, order), order.price)}."
+    tell(
+        db,
+        order,
+        order.buyer,
+        f"{user.display_name} refunded {order.product_name}",
+        details=details,
+    )
     return order_view(order, user)
 
 
@@ -419,6 +496,7 @@ def decline_refund(market_id: int, order_id: int, user: CurrentUser, db: DbSessi
         order.buyer,
         f"{user.display_name} declined a refund for {order.product_name}",
         "warning",
+        f"The order goes on. {buyer_until(db, order)}",
     )
     return order_view(order, user)
 
@@ -438,6 +516,8 @@ def refused(market_id: int, order_id: int, user: CurrentUser, db: DbSession) -> 
         order.seller,
         f"{user.display_name} says you refused {order.product_name}",
         "critical",
+        f"It counts as a missed deadline. {user.display_name} can cancel for a full refund, "
+        "or propose a new deadline.",
     )
     return order_view(order, user)
 
@@ -462,6 +542,8 @@ def propose_deadline(
         order.seller,
         f"{user.display_name} proposes a new deadline for {order.product_name}",
         "warning",
+        f"{span(order.new_deadline_seconds).capitalize()} from when you agree. Answer by "
+        f"{when(market_of(db, order), order.new_deadline_answer_by)}.",
     )
     return order_view(order, user)
 
@@ -485,6 +567,7 @@ def agree_deadline(market_id: int, order_id: int, user: CurrentUser, db: DbSessi
         order.buyer,
         f"{user.display_name} agreed to a new deadline for {order.product_name}",
         "good",
+        f"Due {when(market_of(db, order), order.due_at)}.",
     )
     return order_view(order, user)
 
@@ -502,6 +585,7 @@ def decline_deadline(market_id: int, order_id: int, user: CurrentUser, db: DbSes
         order.buyer,
         f"{user.display_name} declined a new deadline for {order.product_name}",
         "warning",
+        "You can cancel for a full refund, or propose another deadline.",
     )
     return order_view(order, user)
 
@@ -520,5 +604,6 @@ def end_order(market_id: int, order_id: int, user: CurrentUser, db: DbSession) -
         order.buyer,
         f"{user.display_name} ended {order.product_name}. You got a full refund.",
         "critical",
+        f"All {coins(market_of(db, order), order.price)} are back in your balance.",
     )
     return order_view(order, user)

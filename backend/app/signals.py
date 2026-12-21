@@ -60,6 +60,7 @@ def notify(
     path: str = "",
     level: Level = "info",
     topic: Topic | None = None,
+    details: str = "",
 ) -> None:
     """Tells these people's apps that something changed.
 
@@ -67,14 +68,16 @@ def notify(
     and tapping the banner opens `path`, the app page it's about, like "/markets/12/orders/3".
     A message is also saved in each person's notifications list, so it's there later even if
     their app was closed. With a `topic`, a message also goes to their phones as a push, as much
-    as each person's choices for that topic allow. Call this after the action itself was committed.
+    as each person's choices for that topic allow. The push adds `details` as a second line, shown
+    when it's expanded, like "50 stars. Due Friday at 18:00." Call this after the action itself
+    was committed.
     """
     uids = set(firebase_uids)
     if not uids:
         return
     ids = save(db, uids, message, path, level) if message else {}
     if message and topic:
-        push(db, uids, message, path, level, topic, ids, reason)
+        push(db, uids, message, path, level, topic, ids, reason, details)
     try:
         client = _client()
         if client is None:
@@ -185,12 +188,13 @@ def push(
     topic: Topic,
     ids: dict[str, int],
     reason: str = "",
+    details: str = "",
 ) -> None:
     """Sends a message to these people's phones as a push. Tapping it opens `path`.
 
     Its title is the market it's about (from a reason like "market:12"), or "Vagora" for things
-    outside a market, like invites. Expanding it shows the whole message. Its icon takes the
-    message's color, like in the app.
+    outside a market, like invites. Expanding it shows the whole message, with `details` on a
+    line of their own. Its icon takes the message's color, like in the app.
     """
     try:
         phones = phones_for(db, uids, topic, level)
@@ -198,12 +202,13 @@ def push(
         if not phones or app is None:
             return
         title = push_title(db, reason)
+        text = f"{message}\n{details}" if details else message
         # One group per market; everything outside a market stacks together.
         group = reason if reason.startswith("market:") else "vagora"
         pushes = [
             # For the app: what to open, and which saved notification to mark read.
             push_message(
-                token, title, message, level, group, {"path": path, "id": str(ids.get(uid, ""))}
+                token, title, text, level, group, {"path": path, "id": str(ids.get(uid, ""))}
             )
             for uid, token in phones
         ]

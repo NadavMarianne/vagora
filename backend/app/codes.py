@@ -26,6 +26,7 @@ from app.models import (
     Market,
     Membership,
 )
+from app.push_details import coins
 from app.users import CurrentUser, DbSession
 
 router = APIRouter(tags=["codes"])
@@ -359,6 +360,7 @@ def use_code(typed: str, user: CurrentUser, db: DbSession) -> CodeUsed:
         f"/markets/{market.id}/codes",
         "good",
         topic="coins",
+        details=f"{user.display_name} got {coins(market, code.gift)} from it." if code.gift else "",
     )
     return CodeUsed(
         market_id=market.id,

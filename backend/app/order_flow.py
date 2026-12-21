@@ -11,7 +11,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import ledger, signals
-from app.models import CoinMode, EntryKind, Membership, Order, OrderStatus
+from app.models import CoinMode, EntryKind, Market, Membership, Order, OrderStatus
+from app.push_details import coins
 
 # After the seller says "I did it", the order completes on its own this long later, unless the
 # buyer disputes it first.
@@ -156,10 +157,41 @@ def announce(db: Session, changes: list[tuple[Order, str]]) -> None:
                 f"The new deadline for {name} ran out unanswered",
             ),
         }[what]
+        buyer_more, seller_more = details(db, order, what)
         reason = f"market:{order.market_id}"
         path = f"/markets/{order.market_id}/orders/{order.id}"
-        signals.notify(db, [order.buyer.firebase_uid], reason, buyer_news, path, level, "orders")
-        signals.notify(db, [order.seller.firebase_uid], reason, seller_news, path, level, "orders")
+        for to, news, more in (
+            (order.buyer, buyer_news, buyer_more),
+            (order.seller, seller_news, seller_more),
+        ):
+            signals.notify(db, [to.firebase_uid], reason, news, path, level, "orders", more)
+
+
+def details(db: Session, order: Order, what: str) -> tuple[str, str]:
+    """The extra line of each side's push (buyer, seller): what happened to the coins, or what
+    they can do next."""
+    market = db.get(Market, order.market_id)
+    buyer = order.buyer.display_name
+    choose = "cancel for a full refund, or propose a new deadline."
+    refund = share(order.price, order.refund_percent) if order.refundable else 0
+    to_seller = order.coin_mode == CoinMode.TO_SELLER
+    match what:
+        case "missed" | "no_answer":
+            return f"You can {choose}", f"{buyer} can now {choose}"
+        case "expired":
+            rest = order.price - refund
+            return (
+                f"You got back {coins(market, refund)}." if refund else "It wasn't refundable.",
+                f"You got {coins(market, rest)}." if to_seller and rest else "",
+            )
+        case "completed":
+            return (
+                "No dispute came in, so it's settled.",
+                f"{coins(market, order.price)} went to your balance." if to_seller else "",
+            )
+        case "not_delivered":
+            return f"All {coins(market, order.price)} are back in your balance.", ""
+    return "", ""
 
 
 def miss(order: Order, at: datetime) -> None:

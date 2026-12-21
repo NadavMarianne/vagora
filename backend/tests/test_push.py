@@ -129,7 +129,10 @@ def test_coins_sent_push_to_the_receivers_phone(home, sent):
     assert [p.token for p in sent.pushes] == ["noa-phone"]
     data = sent.pushes[0].data
     assert data["title"] == "Home"  # the market's name
-    assert data["message"] == "Dana_K sent you 5 hearts: Thanks"
+    # The short line, then the details shown when it's expanded.
+    line, details = data["message"].split("\n")
+    assert line == "Dana_K sent you 5 hearts: Thanks"
+    assert details.startswith("Your balance: ") and details.endswith(" hearts.")
     assert data["color"] == "#4ADE80"  # green, like in the app
     assert data["threadIdentifier"] == f"market:{market_id}"  # stacks with the market's others
     assert data["path"] == f"/markets/{market_id}"
@@ -137,6 +140,7 @@ def test_coins_sent_push_to_the_receivers_phone(home, sent):
     # The saved notification, so tapping the push marks it read.
     saved = noa.get("/notifications").json()[0]
     assert sent.pushes[0].data["id"] == str(saved["id"])
+    assert saved["message"] == "Dana_K sent you 5 hearts: Thanks"  # the list keeps the short line
 
 
 def test_a_muted_topic_doesnt_push_but_stays_in_the_list(home, sent):
