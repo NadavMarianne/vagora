@@ -361,7 +361,7 @@ def leave_market(market_id: int, user: CurrentUser, db: DbSession) -> None:
 
     uninvited = db.scalars(select(User.firebase_uid).where(User.id.in_(cancelled_for))).all()
     signals.notify(db, uninvited, "invite")
-    signals.notify_market(db, market_id, f"{user.display_name} left {market.name}")
+    signals.notify_market(db, market_id, f"{user.display_name} left {market.name}", topic="members")
 
 
 @router.post("/{market_id}/rejoin")
@@ -383,7 +383,11 @@ def rejoin_market(market_id: int, user: CurrentUser, db: DbSession) -> MarketVie
     come_back(membership, invited_by=membership.invited_by)
     db.commit()
     signals.notify_market(
-        db, market_id, f"{user.display_name} is back in {membership.market.name}", but=user
+        db,
+        market_id,
+        f"{user.display_name} is back in {membership.market.name}",
+        but=user,
+        topic="members",
     )
     return view(membership)
 

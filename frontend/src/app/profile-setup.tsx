@@ -1,9 +1,8 @@
-import { signOut } from "firebase/auth";
 import { useState } from "react";
 
 import { Body, Button, ErrorText, Field, Screen, Title } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import { auth } from "@/lib/firebase";
+import { logOut } from "@/lib/push";
 import { type Profile, useSession } from "@/lib/session";
 
 export default function ProfileSetup() {
@@ -49,7 +48,7 @@ export default function ProfileSetup() {
       <Body>What others see. Anything you like, up to 30 characters.</Body>
       <ErrorText>{error}</ErrorText>
       <Button title="Save" onPress={save} />
-      <Button title="Log out" kind="secondary" onPress={() => signOut(auth)} />
+      <Button title="Log out" kind="secondary" onPress={logOut} />
     </Screen>
   );
 }

@@ -4,7 +4,6 @@
 // Everything opens along its path (see open-page.ts), so back walks outward. Android's back
 // closes the menu.
 import { usePathname } from "expo-router";
-import { signOut } from "firebase/auth";
 import { useEffect, useState } from "react";
 import { Alert, Animated, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView, ScrollView } from "react-native-gesture-handler";
@@ -14,9 +13,9 @@ import Svg, { Path } from "react-native-svg";
 import { DraggableMarkets } from "@/components/draggable-markets";
 import { Tappable } from "@/components/tappable";
 import { api, ApiError } from "@/lib/api";
-import { auth } from "@/lib/firebase";
 import { useLive } from "@/lib/live";
 import { openPage } from "@/lib/open-page";
+import { logOut } from "@/lib/push";
 import { useStyles, useTheme } from "@/lib/theme";
 import type { Theme } from "@/lib/themes";
 import { useTour } from "@/lib/tour";
@@ -245,7 +244,7 @@ function MenuPanel({ markets: known, onClose }: { markets: Market[]; onClose: ()
               selected={path === "/settings"}
               onPress={() => go("/settings")}
             />
-            <Item title="Log out" danger onPress={() => close(() => signOut(auth))} />
+            <Item title="Log out" danger onPress={() => close(logOut)} />
           </View>
         </Animated.View>
       </GestureHandlerRootView>

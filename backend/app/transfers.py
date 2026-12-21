@@ -18,6 +18,7 @@ from sqlalchemy import select
 from app import ledger, signals
 from app.markets import active_memberships, get_membership
 from app.models import EntryKind, LedgerEntry, Membership, User
+from app.push_details import coins
 from app.users import CurrentUser, DbSession
 
 router = APIRouter(prefix="/markets", tags=["markets"])
@@ -95,6 +96,8 @@ def send_coins(market_id: int, body: SendIn, user: CurrentUser, db: DbSession) -
         f"{message}: {body.note}" if body.note else message,
         f"/markets/{market_id}",
         "good",
+        topic="coins",
+        details=f"Your balance: {coins(market, receiver.balance)}.",
     )
     signals.notify(db, [user.firebase_uid], f"market:{market_id}")
     return SendView(my_balance=sender.balance)

@@ -1,9 +1,10 @@
-import { sendEmailVerification, signOut } from "firebase/auth";
+import { sendEmailVerification } from "firebase/auth";
 import { useState } from "react";
 
 import { Body, Button, ErrorText, Screen, Title } from "@/components/ui";
 import { explainAuthError } from "@/lib/auth-errors";
 import { auth } from "@/lib/firebase";
+import { logOut } from "@/lib/push";
 import { useSession } from "@/lib/session";
 
 export default function VerifyEmail() {
@@ -39,7 +40,7 @@ export default function VerifyEmail() {
       <Button title="I've verified my email" onPress={checkAgain} />
       <Button title="Send the email again" kind="secondary" onPress={resend} />
       <ErrorText>{message}</ErrorText>
-      <Button title="Log out" kind="secondary" onPress={() => signOut(auth)} />
+      <Button title="Log out" kind="secondary" onPress={logOut} />
     </Screen>
   );
 }

@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "395409658999",
+    "project_id": "vagora-prod",
+    "storage_bucket": "vagora-prod.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:395409658999:android:b50648811369188110a272",
+        "android_client_info": {
+          "package_name": "com.vagora.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "395409658999-2pdmqjsqi7k4vr8j76eoh3cb6h987k9a.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBYPBVvJClSZZ1GDbhl4_y_zKwLblpsmTw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "395409658999-2pdmqjsqi7k4vr8j76eoh3cb6h987k9a.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

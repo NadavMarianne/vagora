@@ -232,7 +232,12 @@ def approve(market_id: int, request_id: int, user: CurrentUser, db: DbSession) -
     product = request.product
     if done:
         signals.notify_market(
-            db, market_id, f"{product.name} was changed", but=user, path=product_path(product)
+            db,
+            market_id,
+            f"{product.name} was changed",
+            but=user,
+            path=product_path(product),
+            topic="store",
         )
     else:
         signals.notify_market(db, market_id)
@@ -253,6 +258,7 @@ def decline(market_id: int, request_id: int, user: CurrentUser, db: DbSession) -
         f"{user.display_name} declined your request for {request.product.name}",
         product_path(request.product),
         "warning",
+        topic="store",
     )
     signals.notify_market(db, market_id)
     return product_view(request.product, user, db)

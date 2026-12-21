@@ -6,6 +6,9 @@ screen at once. The note only says *that* something changed; the real data stays
 
 Notes are best effort: if one fails to send, the action itself still succeeds, and the app
 catches up the next time it loads a screen.
+
+A message with a topic also goes to people's phones as a push notification, if their choices for
+that topic allow it (decision 0035, app/push.py). Pushes are best effort too.
 """
 
 import json
@@ -15,13 +18,14 @@ from functools import cache
 from typing import Literal
 
 import firebase_admin
-from firebase_admin import credentials, firestore
-from sqlalchemy import select
+from firebase_admin import credentials, firestore, messaging
+from sqlalchemy import delete, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import Membership, Notification, User
+from app.models import Market, Membership, Notification, PushToken, User
+from app.push import Topic, wants
 
 log = logging.getLogger(__name__)
 
@@ -32,14 +36,20 @@ Level = Literal["info", "good", "warning", "critical"]
 
 
 @cache
-def _client():
-    """The Firestore client, or None when no key is set (tests and local development)."""
+def _app():
+    """The Firebase connection, or None when no key is set (tests and local development)."""
     if not settings.firebase_service_account:
-        log.info("FIREBASE_SERVICE_ACCOUNT isn't set, so live updates are off.")
+        log.info("FIREBASE_SERVICE_ACCOUNT isn't set, so live updates and pushes are off.")
         return None
     key = json.loads(settings.firebase_service_account)
-    app = firebase_admin.initialize_app(credentials.Certificate(key), name="signals")
-    return firestore.client(app)
+    return firebase_admin.initialize_app(credentials.Certificate(key), name="signals")
+
+
+@cache
+def _client():
+    """The Firestore client, or None when no key is set."""
+    app = _app()
+    return None if app is None else firestore.client(app)
 
 
 def notify(
@@ -49,18 +59,25 @@ def notify(
     message: str = "",
     path: str = "",
     level: Level = "info",
+    topic: Topic | None = None,
+    details: str = "",
 ) -> None:
     """Tells these people's apps that something changed.
 
     `reason` says what, like "invite" or "market:12". `message` is shown as a banner when set,
     and tapping the banner opens `path`, the app page it's about, like "/markets/12/orders/3".
     A message is also saved in each person's notifications list, so it's there later even if
-    their app was closed. Call this after the action itself was committed.
+    their app was closed. With a `topic`, a message also goes to their phones as a push, as much
+    as each person's choices for that topic allow. The push adds `details` as a second line, shown
+    when it's expanded, like "50 stars. Due Friday at 18:00." Call this after the action itself
+    was committed.
     """
     uids = set(firebase_uids)
     if not uids:
         return
     ids = save(db, uids, message, path, level) if message else {}
+    if message and topic:
+        push(db, uids, message, path, level, topic, ids, reason, details)
     try:
         client = _client()
         if client is None:
@@ -101,6 +118,117 @@ def save(db: Session, uids: set[str], message: str, path: str, level: Level) -> 
         return {}
 
 
+def phones_for(db: Session, uids: set[str], topic: Topic, level: Level) -> list[tuple[str, str]]:
+    """The phones a push goes to: (Firebase ID, phone address) for each phone of each person whose
+    choices for this topic allow a message of this color."""
+    rows = db.execute(
+        select(User.firebase_uid, User.push_levels, PushToken.token)
+        .join(PushToken, PushToken.user_id == User.id)
+        .where(User.firebase_uid.in_(uids))
+    ).all()
+    return [(uid, token) for uid, levels, token in rows if wants(levels, topic, level)]
+
+
+# Each level's color, as in the app's default look (frontend/src/lib/themes.ts, "night").
+LEVEL_COLOR: dict[str, str] = {
+    "info": "#A78BFA",
+    "good": "#4ADE80",
+    "warning": "#F59E0B",
+    "critical": "#F87171",
+}
+
+
+def push_message(
+    token: str,
+    title: str,
+    text: str,
+    level: str,
+    group: str,
+    data: dict[str, str],
+) -> messaging.Message:
+    """One push, sent as data that the app's notifications library turns into a notification
+    itself (expo-notifications reads these fields). That lets pushes stack in a group per market,
+    which Firebase's ready-made notifications can't do. Expanding one shows the whole text.
+    While the app is open, the library doesn't show them: the in-app banner does."""
+    return messaging.Message(
+        token=token,
+        data={
+            "title": title,
+            "message": text,
+            "color": LEVEL_COLOR[level],
+            "channelId": "default",
+            # The group: pushes with the same one stack together, with a summary line.
+            "threadIdentifier": group,
+            # What the app gets when it's tapped (as the notification's data).
+            "body": json.dumps(data),
+            **data,
+        },
+        # Delivered right away, even if the phone is resting.
+        android=messaging.AndroidConfig(priority="high"),
+    )
+
+
+def push_title(db: Session, reason: str) -> str:
+    """A push's title: the market's name for news in a market, or "Vagora"."""
+    if reason.startswith("market:") and reason.removeprefix("market:").isdigit():
+        name = db.scalar(
+            select(Market.name).where(Market.id == int(reason.removeprefix("market:")))
+        )
+        if name:
+            return name
+    return "Vagora"
+
+
+def push(
+    db: Session,
+    uids: set[str],
+    message: str,
+    path: str,
+    level: Level,
+    topic: Topic,
+    ids: dict[str, int],
+    reason: str = "",
+    details: str = "",
+) -> None:
+    """Sends a message to these people's phones as a push. Tapping it opens `path`.
+
+    Its title is the market it's about (from a reason like "market:12"), or "Vagora" for things
+    outside a market, like invites. Expanding it shows the whole message, with `details` on a
+    line of their own. Its icon takes the message's color, like in the app.
+    """
+    try:
+        phones = phones_for(db, uids, topic, level)
+        app = _app()
+        if not phones or app is None:
+            return
+        title = push_title(db, reason)
+        text = f"{message}\n{details}" if details else message
+        # One group per market; everything outside a market stacks together.
+        group = reason if reason.startswith("market:") else "vagora"
+        pushes = [
+            # For the app: what to open, and which saved notification to mark read.
+            push_message(
+                token, title, text, level, group, {"path": path, "id": str(ids.get(uid, ""))}
+            )
+            for uid, token in phones
+        ]
+        answer = messaging.send_each(pushes, app=app)
+        # Phones that are gone (the app was removed, or the address changed) are forgotten.
+        gone = [
+            token
+            for (_, token), sent in zip(phones, answer.responses, strict=True)
+            if isinstance(
+                sent.exception, messaging.UnregisteredError | messaging.SenderIdMismatchError
+            )
+        ]
+        if gone:
+            db.execute(delete(PushToken).where(PushToken.token.in_(gone)))
+            db.commit()
+    except Exception:
+        db.rollback()
+        log.exception("Couldn't send push notifications.")
+
+
 def market_members(db: Session, market_id: int) -> list[str]:
     """The Firebase IDs of everyone currently in a market."""
     return list(
@@ -113,7 +241,12 @@ def market_members(db: Session, market_id: int) -> list[str]:
 
 
 def notify_market(
-    db: Session, market_id: int, message: str = "", but: User | None = None, path: str = ""
+    db: Session,
+    market_id: int,
+    message: str = "",
+    but: User | None = None,
+    path: str = "",
+    topic: Topic | None = None,
 ) -> None:
     """Tells everyone in a market that something in it changed.
 
@@ -123,7 +256,9 @@ def notify_market(
     members = market_members(db, market_id)
     if but is not None:
         members = [uid for uid in members if uid != but.firebase_uid]
-    notify(db, members, f"market:{market_id}", message, path or f"/markets/{market_id}")
+    notify(
+        db, members, f"market:{market_id}", message, path or f"/markets/{market_id}", topic=topic
+    )
 
 
 def announce_new_version() -> bool:

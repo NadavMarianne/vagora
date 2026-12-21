@@ -14,19 +14,27 @@ NEW_MARKET = {
 def notes(monkeypatch):
     """Records live-update notes instead of sending them: (firebase uid, reason, message).
 
-    `notes.paths` maps each banner message to the page it opens.
+    `notes.paths` maps each banner message to the page it opens, and `notes.details` to its
+    push's extra line.
     """
 
     class Sent(list):
         paths: dict[str, str] = {}
+        details: dict[str, str] = {}
 
     sent = Sent()
     sent.paths = {}
+    sent.details = {}
 
-    def record(db, firebase_uids, reason, message="", path="", level="info"):
+    def record(
+        db, firebase_uids, reason, message="", path="", level="info", topic=None, details=""
+    ):
         sent.extend((uid, reason, message) for uid in sorted(set(firebase_uids)))
         if message:
             sent.paths[message] = path
+            sent.details[message] = details
+            # Every message has a topic, so it can come as a push (decision 0035).
+            assert topic is not None, f"No topic for: {message}"
 
     monkeypatch.setattr(signals, "notify", record)
     return sent
@@ -136,6 +144,29 @@ def test_banners_open_the_page_they_are_about(notes, member, home):
     offer = dana.get(f"/markets/{market_id}/products/{product['id']}").json()["offers"][0]
     order = dana.post(f"/markets/{market_id}/offers/{offer['id']}/buy").json()
     assert notes.paths["Dana_K bought Tea"] == f"/markets/{market_id}/orders/{order['id']}"
+
+
+def test_pushes_get_details_for_their_expanded_view(notes, member, home):
+    dana, market_id = home
+    noa = member("noa_r")
+    noa.post(f"/invites/{invite(dana, market_id, 'noa_r')['id']}/accept")
+    assert notes.details["Noa_R joined Home"] == ""  # already the whole story
+
+    product = dana.post(
+        f"/markets/{market_id}/products",
+        json={"name": "Tea", "coin_mode": "to_seller", "price": 5, "sellers": ["noa_r"]},
+    ).json()
+    proposal = noa.get(f"/markets/{market_id}/proposals").json()[0]
+    assert notes.details["Dana_K asks you to sell Tea"].startswith("At 5 hearts. Answer by ")
+
+    terms = {"delivery": "deadline", "duration_seconds": 3600, "refundable": True}
+    noa.post(f"/markets/{market_id}/proposals/{proposal['id']}/accept", json=terms)
+    offer = dana.get(f"/markets/{market_id}/products/{product['id']}").json()["offers"][0]
+    order = dana.post(f"/markets/{market_id}/offers/{offer['id']}/buy").json()
+    assert notes.details["Dana_K bought Tea"].startswith("5 hearts. Due ")
+
+    dana.post(f"/markets/{market_id}/orders/{order['id']}/cancel")
+    assert notes.details["Dana_K cancelled Tea"] == "Dana_K got back 5 hearts (100%)."
 
 
 def test_a_missed_deadline_tells_both_sides(notes, member, home, db):
