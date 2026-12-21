@@ -25,17 +25,13 @@ let phoneToken: string | null = null;
 
 if (canPush) {
   // While the app is open, the in-app banner shows the news, so the push stays quiet.
-  // A test push (Settings → Notifications) shows anyway: that's the point of it.
   Notifications.setNotificationHandler({
-    handleNotification: async (notification) => {
-      const test = notification.request.content.data?.test === "1";
-      return {
-        shouldShowBanner: test,
-        shouldShowList: test,
-        shouldPlaySound: test,
-        shouldSetBadge: false,
-      };
-    },
+    handleNotification: async () => ({
+      shouldShowBanner: false,
+      shouldShowList: false,
+      shouldPlaySound: false,
+      shouldSetBadge: false,
+    }),
   });
 }
 

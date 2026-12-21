@@ -94,16 +94,3 @@ def change_settings(changes: PushSettingsUpdate, user: CurrentUser, db: DbSessio
     user.push_levels = {**user.push_levels, **changes.model_dump(exclude_none=True)}
     db.commit()
     return get_settings(user)
-
-
-class TestReport(BaseModel):
-    # What happened, one line per phone (or one line saying why nothing was sent).
-    lines: list[str]
-
-
-@router.post("/test")
-def send_test(user: CurrentUser, db: DbSession) -> TestReport:
-    """Sends a test push to each of your phones, and says what happened."""
-    from app import signals  # here, since signals uses this module
-
-    return TestReport(lines=signals.test_push(db, user))

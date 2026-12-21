@@ -142,19 +142,11 @@ def push_message(
     level: str,
     group: str,
     data: dict[str, str],
-    shown_while_open: bool = False,
 ) -> messaging.Message:
     """One push, sent as data that the app's notifications library turns into a notification
     itself (expo-notifications reads these fields). That lets pushes stack in a group per market,
     which Firebase's ready-made notifications can't do. Expanding one shows the whole text.
-
-    The library never shows data pushes while the app is open. shown_while_open adds a ready-made
-    notification too, which the app is asked about and can show (the test push needs that)."""
-    shown = None
-    if shown_while_open:
-        shown = messaging.AndroidNotification(
-            title=title, body=text, color=LEVEL_COLOR[level], channel_id="default"
-        )
+    While the app is open, the library doesn't show them: the in-app banner does."""
     return messaging.Message(
         token=token,
         data={
@@ -169,7 +161,7 @@ def push_message(
             **data,
         },
         # Delivered right away, even if the phone is resting.
-        android=messaging.AndroidConfig(priority="high", notification=shown),
+        android=messaging.AndroidConfig(priority="high"),
     )
 
 
@@ -230,55 +222,6 @@ def push(
     except Exception:
         db.rollback()
         log.exception("Couldn't send push notifications.")
-
-
-def test_push(db: Session, user: User) -> list[str]:
-    """Sends a test push to each of this person's phones. Returns what happened, in plain words,
-    so the app can show it (Settings → Notifications → Send a test notification)."""
-    tokens = list(
-        db.scalars(
-            select(PushToken.token).where(PushToken.user_id == user.id).order_by(PushToken.id)
-        )
-    )
-    if not tokens:
-        return [
-            "This server doesn't know any phone of yours yet. Open the app and allow notifications."
-        ]
-    app = _app()
-    if app is None:
-        return ["Push notifications are off on this server (no Firebase key)."]
-    pushes = [
-        push_message(
-            token,
-            "Vagora",
-            "This is a test notification. It works!",
-            "good",
-            "vagora",
-            # "test" lets it show even while the app is open.
-            {"path": "/settings", "id": "", "test": "1"},
-            shown_while_open=True,
-        )
-        for token in tokens
-    ]
-    try:
-        answer = messaging.send_each(pushes, app=app)
-    except Exception as error:
-        log.exception("Couldn't send a test push.")
-        return [f"Firebase refused: {error}"]
-    report, gone = [], []
-    for number, (token, sent) in enumerate(zip(tokens, answer.responses, strict=True), start=1):
-        if sent.exception is None:
-            report.append(f"Phone {number}: sent.")
-        else:
-            report.append(f"Phone {number}: {type(sent.exception).__name__}: {sent.exception}")
-            if isinstance(
-                sent.exception, messaging.UnregisteredError | messaging.SenderIdMismatchError
-            ):
-                gone.append(token)
-    if gone:
-        db.execute(delete(PushToken).where(PushToken.token.in_(gone)))
-        db.commit()
-    return report
 
 
 def market_members(db: Session, market_id: int) -> list[str]:

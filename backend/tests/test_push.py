@@ -181,26 +181,6 @@ def test_no_push_for_silent_refreshes(home, sent):
     assert sent.pushes == []
 
 
-def test_a_test_push_says_what_happened(member, sent):
-    dana = member("dana_k")
-
-    assert dana.post("/push/test").json()["lines"][0].startswith("This server doesn't know")
-
-    dana.put("/push/token", json={"token": "dana-phone"})
-    dana.put("/push/token", json={"token": "old-phone"})
-    sent.gone.add("old-phone")
-
-    assert dana.post("/push/test").json()["lines"] == [
-        "Phone 1: sent.",
-        "Phone 2: UnregisteredError: gone",
-    ]
-    assert [p.token for p in sent.pushes] == ["dana-phone", "old-phone"]
-    # The app is open when you press the button, so the test push is one the app can show.
-    shown = sent.pushes[0].android.notification
-    assert shown.title == "Vagora"
-    assert shown.channel_id == "default"
-
-
 def test_news_outside_a_market_is_titled_vagora(member, sent):
     dana, noa = member("dana_k"), member("noa_r")
     noa.put("/push/token", json={"token": "noa-phone"})

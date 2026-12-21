@@ -23,4 +23,5 @@
 - Firebase's ready-made notifications can't group, but the app's notifications library can build the notification itself from a data push, groups included. So the server now sends data pushes, and the app needed no change.
 - Tested with the bot: 3 coin pushes stacked under "Push test", the invite stood apart as "Vagora", and expanding showed the whole note.
 - The test button then showed nothing: the library never shows data pushes while the app is open (and you press it with the app open). The test push now also goes as a ready-made notification, and it works.
+- Removed the test button before release: pushes are proven, and it's one thing less to keep. It's easy to bring back if a phone has trouble.
 - The color didn't show on the test phone (some phones ignore it). Not needed, so left as is.
