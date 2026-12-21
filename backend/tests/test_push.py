@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -126,10 +127,13 @@ def test_coins_sent_push_to_the_receivers_phone(home, sent):
     dana.post(f"/markets/{market_id}/send", json={"to": "noa_r", "amount": 5, "note": "Thanks"})
 
     assert [p.token for p in sent.pushes] == ["noa-phone"]
-    assert sent.pushes[0].notification.title == "Home"  # the market's name
-    assert sent.pushes[0].notification.body == "Dana_K sent you 5 hearts: Thanks"
-    assert sent.pushes[0].android.notification.color == "#4ADE80"  # green, like in the app
-    assert sent.pushes[0].data["path"] == f"/markets/{market_id}"
+    data = sent.pushes[0].data
+    assert data["title"] == "Home"  # the market's name
+    assert data["message"] == "Dana_K sent you 5 hearts: Thanks"
+    assert data["color"] == "#4ADE80"  # green, like in the app
+    assert data["threadIdentifier"] == f"market:{market_id}"  # stacks with the market's others
+    assert data["path"] == f"/markets/{market_id}"
+    assert json.loads(data["body"])["path"] == f"/markets/{market_id}"
     # The saved notification, so tapping the push marks it read.
     saved = noa.get("/notifications").json()[0]
     assert sent.pushes[0].data["id"] == str(saved["id"])
@@ -200,6 +204,8 @@ def test_news_outside_a_market_is_titled_vagora(member, sent):
 
     dana.post(f"/markets/{market_id}/invites", json={"username": "noa_r"})
 
-    assert sent.pushes[0].notification.title == "Vagora"
-    assert sent.pushes[0].notification.body == "Dana_K invited you to Home"
-    assert sent.pushes[0].android.notification.color == "#A78BFA"  # info
+    data = sent.pushes[0].data
+    assert data["title"] == "Vagora"
+    assert data["message"] == "Dana_K invited you to Home"
+    assert data["color"] == "#A78BFA"  # info
+    assert data["threadIdentifier"] == "vagora"

@@ -135,6 +135,30 @@ LEVEL_COLOR: dict[str, str] = {
 }
 
 
+def push_message(
+    token: str, title: str, text: str, level: str, group: str, data: dict[str, str]
+) -> messaging.Message:
+    """One push, sent as data that the app's notifications library turns into a notification
+    itself (expo-notifications reads these fields). That lets pushes stack in a group per market,
+    which Firebase's ready-made notifications can't do. Expanding one shows the whole text."""
+    return messaging.Message(
+        token=token,
+        data={
+            "title": title,
+            "message": text,
+            "color": LEVEL_COLOR[level],
+            "channelId": "default",
+            # The group: pushes with the same one stack together, with a summary line.
+            "threadIdentifier": group,
+            # What the app gets when it's tapped (as the notification's data).
+            "body": json.dumps(data),
+            **data,
+        },
+        # Delivered right away, even if the phone is resting.
+        android=messaging.AndroidConfig(priority="high"),
+    )
+
+
 def push_title(db: Session, reason: str) -> str:
     """A push's title: the market's name for news in a market, or "Vagora"."""
     if reason.startswith("market:") and reason.removeprefix("market:").isdigit():
@@ -168,18 +192,12 @@ def push(
         if not phones or app is None:
             return
         title = push_title(db, reason)
+        # One group per market; everything outside a market stacks together.
+        group = reason if reason.startswith("market:") else "vagora"
         pushes = [
-            messaging.Message(
-                token=token,
-                notification=messaging.Notification(title=title, body=message),
-                # For the app: what to open, and which saved notification to mark read.
-                data={"path": path, "id": str(ids.get(uid, ""))},
-                android=messaging.AndroidConfig(
-                    priority="high",
-                    notification=messaging.AndroidNotification(
-                        color=LEVEL_COLOR[level], channel_id="default"
-                    ),
-                ),
+            # For the app: what to open, and which saved notification to mark read.
+            push_message(
+                token, title, message, level, group, {"path": path, "id": str(ids.get(uid, ""))}
             )
             for uid, token in phones
         ]
@@ -216,19 +234,14 @@ def test_push(db: Session, user: User) -> list[str]:
     if app is None:
         return ["Push notifications are off on this server (no Firebase key)."]
     pushes = [
-        messaging.Message(
-            token=token,
-            notification=messaging.Notification(
-                title="Vagora", body="This is a test notification. It works!"
-            ),
+        push_message(
+            token,
+            "Vagora",
+            "This is a test notification. It works!",
+            "good",
+            "vagora",
             # "test" lets it show even while the app is open.
-            data={"path": "/settings", "id": "", "test": "1"},
-            android=messaging.AndroidConfig(
-                priority="high",
-                notification=messaging.AndroidNotification(
-                    color=LEVEL_COLOR["good"], channel_id="default"
-                ),
-            ),
+            {"path": "/settings", "id": "", "test": "1"},
         )
         for token in tokens
     ]
