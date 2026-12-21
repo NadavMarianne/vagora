@@ -24,4 +24,5 @@
 - Tested with the bot: 3 coin pushes stacked under "Push test", the invite stood apart as "Vagora", and expanding showed the whole note.
 - The test button then showed nothing: the library never shows data pushes while the app is open (and you press it with the app open). The test push now also goes as a ready-made notification, and it works.
 - Removed the test button before release: pushes are proven, and it's one thing less to keep. It's easy to bring back if a phone has trouble.
+- Added details for the expanded view: each order, coins, code and store push gets a second line, like "5 stars. Due Friday at 18:00." or "Your balance: 940 stars." Pushes only; the list stays short.
 - The color didn't show on the test phone (some phones ignore it). Not needed, so left as is.

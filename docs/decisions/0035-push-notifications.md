@@ -24,6 +24,7 @@ Notifications only showed while the app was open (live banners, decision 0020) o
 - While the app is open, news still comes as the in-app banner, and the push stays quiet, so nothing shows twice.
 - Tapping a push opens the page it's about and marks it read.
 - **How a push looks:** its title is the market's name ("Vagora" for news outside a market), expanding it shows the whole text, and pushes from the same market stack together in one group.
+  - Expanding a push also shows a line of **details**: the price, times (in the market's time zone, like "Friday at 18:00"), and what you can do next. News that's already the whole story, like "Dana joined Home", has none. The in-app list and banner keep only the short line.
   - To get the groups, pushes are sent as data that the app's notifications library turns into a notification itself (Firebase's ready-made notifications have no group). This works while the app is closed, with no app code.
   - The library never shows those while the app is open, which fits: the banner shows the news then.
   - Each push also carries its message's color. Some phones (like Samsung) ignore it and show the app's icon, and that's fine.
