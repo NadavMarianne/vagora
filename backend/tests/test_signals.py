@@ -152,16 +152,16 @@ def test_pushes_get_details_for_their_expanded_view(notes, member, home):
     noa.post(f"/invites/{invite(dana, market_id, 'noa_r')['id']}/accept")
     assert notes.details["Noa_R joined Home"] == ""  # already the whole story
 
-    dana.post(
+    product = dana.post(
         f"/markets/{market_id}/products",
         json={"name": "Tea", "coin_mode": "to_seller", "price": 5, "sellers": ["noa_r"]},
-    )
+    ).json()
     proposal = noa.get(f"/markets/{market_id}/proposals").json()[0]
     assert notes.details["Dana_K asks you to sell Tea"].startswith("At 5 hearts. Answer by ")
 
     terms = {"delivery": "deadline", "duration_seconds": 3600, "refundable": True}
     noa.post(f"/markets/{market_id}/proposals/{proposal['id']}/accept", json=terms)
-    offer = dana.get(f"/markets/{market_id}/products").json()[0]["offers"][0]
+    offer = dana.get(f"/markets/{market_id}/products/{product['id']}").json()["offers"][0]
     order = dana.post(f"/markets/{market_id}/offers/{offer['id']}/buy").json()
     assert notes.details["Dana_K bought Tea"].startswith("5 hearts. Due ")
 
